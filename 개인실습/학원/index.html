@@ -886,6 +886,12 @@ function load() {
 // 빠진 칸 채우기 + 예전 임시 이름(○○학원)은 진짜 학원 이름으로 바꾸기
 function fixData() {
   db.books = db.books || []; db.pays = db.pays || {}; db.settings = db.settings || {};
+  if (db.settings.real) { // 진짜 데이터 모드: 연습 데이터는 절대 안 채우고, 새 기능 때문에 빠진 칸만 빈 값으로 만들기
+    for (const k of ['students', 'classes', 'teachers', 'exams', 'tests', 'progress', 'makeups', 'changes', 'fixedCosts', 'expenses']) if (!Array.isArray(db[k])) db[k] = [];
+    for (const k of ['scores', 'costPaid']) db[k] = db[k] || {};
+    db.tests.forEach(te => { te.subjects = ['수학']; });
+    return;
+  }
   if (!Array.isArray(db.exams)) db.exams = sampleExams(); // 시험 기능 생기기 전 데이터엔 연습 일정 넣어주기
   if (!Array.isArray(db.fixedCosts)) Object.assign(db, sampleCosts()); // 운영비도 마찬가지
   db.costPaid = db.costPaid || {}; db.expenses = db.expenses || [];

@@ -24,7 +24,16 @@
       --accent: #6b9cf0; --accent-soft: #23314a; --ok: #4cc27f; --ok-soft: #1d3527;
       --warn: #f08a55; --warn-soft: #3d2619; --amber: #e3b341; --amber-soft: #3a3118;
       --math: #6b9cf0; --math-soft: #23314a; --sci: #3cc2ae; --sci-soft: #173631;
+      color-scheme: dark;
     }
+  }
+  /* 화면 테마를 직접 '다크'로 고른 경우에도 똑같이 */
+  :root[data-theme="dark"] {
+    --bg: #14171c; --card: #1d2128; --text: #e7e9ee; --muted: #9aa1ad; --line: #2e333c;
+    --accent: #6b9cf0; --accent-soft: #23314a; --ok: #4cc27f; --ok-soft: #1d3527;
+    --warn: #f08a55; --warn-soft: #3d2619; --amber: #e3b341; --amber-soft: #3a3118;
+    --math: #6b9cf0; --math-soft: #23314a; --sci: #3cc2ae; --sci-soft: #173631;
+    color-scheme: dark;
   }
   /* 그래프 색 (검증된 기본 팔레트 1·2번) */
   :root { --s1: #2a78d6; --s2: #eb6834; --grid: #e6e6e3; --avg: #8a8985; }
@@ -221,6 +230,7 @@
   <nav>
     <button data-tab="home" class="on">한눈에 보기</button>
     <button data-tab="students">원생</button>
+    <button data-tab="progress">개인 진도</button>
     <button data-tab="teachers">강사</button>
     <button data-tab="timetable">반별 시간표</button>
     <button data-tab="makeups">보충·변경</button>
@@ -295,9 +305,14 @@
       <div id="ttGrid"></div>
       <p class="muted small no-print">반 카드를 누르면 시간·요일을 고칠 수 있어요. 학생은 [원생] 탭에서 반을 골라 넣어요.</p>
     </div>
-    <div class="card no-print">
-      <h2><span>반별 진도 기록</span><button class="btn sm primary" id="addProgress">+ 진도 기록</button></h2>
-      <div class="toolbar"><select id="pgClass"><option value="">반별 최근 진도 한눈에</option></select></div>
+  </section>
+
+  <!-- 개인별 진도 (1:1 수업) -->
+  <section id="progress">
+    <div class="card">
+      <h2><span>개인별 진도 기록</span><button class="btn sm primary" id="addProgress">+ 진도 기록</button></h2>
+      <p class="muted small" style="margin:-6px 0 10px">1:1 수업이라 학생마다 진도를 따로 적어요. 학생을 누르면 그 학생 기록 전체가 나와요.</p>
+      <div class="toolbar"><select id="pgStudent" class="grow"></select></div>
       <div class="table-wrap"><table id="pgTable"></table></div>
     </div>
   </section>
@@ -567,19 +582,18 @@
   </div>
 </div></dialog>
 
-<!-- 진도 기록 -->
+<!-- 개인별 진도 기록 입력 -->
 <dialog id="dlgProgress"><form id="pgForm">
   <h2 id="pgTitle">진도 기록</h2>
   <div class="grid2">
-    <div class="field"><label>반</label><select name="cid" id="pgCid" required></select></div>
+    <div class="field"><label>학생</label><select name="sid" id="pgSid" required></select></div>
+    <div class="field"><label>과목</label><select name="subject" id="pgSub"><option>수학</option><option>과학</option></select></div>
     <div class="field"><label>수업한 날</label><input name="date" type="date" required></div>
+    <div class="field"><label>수업한 선생님</label><input name="teacher" list="teacherList"></div>
   </div>
   <div class="field"><label>오늘 나간 진도</label><input name="content" required placeholder="예: 일차함수 그래프 (교재 p.78~85)"></div>
   <div class="field"><label>숙제</label><input name="homework" placeholder="예: 유형서 p.40~43"></div>
-  <div class="grid2">
-    <div class="field"><label>수업한 사람</label><input name="teacher" list="teacherList"></div>
-    <div class="field"><label>메모</label><input name="memo" placeholder="예: 다음 시간 쪽지시험"></div>
-  </div>
+  <div class="field"><label>메모 (이해도, 다음 시간에 할 것)</label><input name="memo" placeholder="예: 기울기 개념 한 번 더 설명하기"></div>
   <div class="actions">
     <button type="button" class="btn danger" id="pgDel">삭제</button>
     <span style="display:flex;gap:8px"><button type="button" class="btn" data-close>취소</button><button class="btn primary">저장</button></span>
@@ -595,8 +609,7 @@
     <div class="field"><label>종류</label><select name="type"><option>월중평가</option><option>월말평가</option></select></div>
     <div class="field"><label>보는 날</label><input name="date" type="date" required></div>
   </div>
-  <div class="field"><label>과목</label><div class="checks">
-    <label><input type="checkbox" name="math" checked> 수학</label><label><input type="checkbox" name="sci" checked> 과학</label></div></div>
+  <p class="muted small" style="margin:0 0 10px">학원 평가(월중·월말)는 <b>수학만</b> 봐요. 과학은 학교 시험만 기록해요.</p>
   <div class="field"><label>메모 (범위 등)</label><input name="memo" placeholder="예: 일차함수 ~ 연립방정식"></div>
   <div class="actions">
     <button type="button" class="btn danger" id="teDel">삭제</button>
@@ -865,7 +878,8 @@ function fixData() {
     db.notesSeeded = true;
   }
   if (!Array.isArray(db.tests)) Object.assign(db, sampleScores()); // 연습용 성적
-  if (!Array.isArray(db.progress)) db.progress = sampleProgress(); // 연습용 진도 기록
+  db.tests.forEach(te => { te.subjects = ['수학']; Object.values(db.scores['a:' + te.id] || {}).forEach(r => delete r['과학']); }); // 과학은 학원 평가 없음
+  if (!Array.isArray(db.progress) || db.progress.some(x => !x.sid)) db.progress = sampleProgress(); // 연습용 개인별 진도 (예전 반별 기록은 교체)
   if (!db.historySeeded) { seedHistory(); db.historySeeded = true; } // 연습용 지난 몇 달 수입·지출
   if (!db.salarySeeded) { // 연습용: 지난달·이번 달(월급날 지난 것) 월급은 낸 걸로
     const m0 = thisMonth(), m1 = prevMonth(m0), dNow = new Date().getDate();
@@ -1094,7 +1108,7 @@ function renderStudents() {
 ['q', 'fClass', 'fStatus'].forEach(id => $(id).oninput = renderStudents);
 
 // ================= 이번 달 결산 한 장 =================
-// 이미 입력된 데이터(원비·운영비·학생·성적·보충·진도)를 그 달 기준으로 모아서 한 장으로
+// 이미 입력된 데이터(원비·운영비·학생·성적·보충)를 그 달 기준으로 모아서 한 장으로
 function reportHTML(m) {
   const M = +m.slice(5), prevM = monthOf(m, 1), S = costSummary(m), t = today();
   const isCur = m === thisMonth(), list = s => s.length ? s.map(x => esc(x.name)).join(', ') : '없음';
@@ -1151,7 +1165,7 @@ function reportHTML(m) {
       <div class="pf-box"><h3>📚 수업</h3>
         <div>보충수업 ${mks.length}번 (총 ${Math.round(mkHours * 10) / 10}시간)${mks.length ? ' · ' + mks.map(x => `${md(x.date)} ${esc(x.title)}`).join(', ') : ''}</div>
         <div>시간표 변경 ${chs.length}건 (휴강 ${chs.filter(x => x.type === '휴강').length}건)</div>
-        <div>진도 기록 ${pgs.length}번</div></div>
+        <div>진도 기록 ${pgs.length}번 (${new Set(pgs.map(x => x.sid)).size}명)</div></div>
       <div class="pf-box" style="grid-column:1/-1"><h3>🗓️ 다음 달(${+nm.slice(5)}월) 챙길 것</h3>
         <div>시험: ${nextExams.length ? nextExams.map(ex => `${esc(ex.school)} ${esc(ex.name)} (${subDates(ex).map(([sub, d]) => `${sub} ${md(d)}`).join(', ') || md(ex.start)})`).join(' / ') : '등록된 시험 없음'}</div>
         <div>매달 나가는 돈(월급 포함) 약 ${won(nextFixed)}</div></div>
@@ -1213,17 +1227,98 @@ $('prUndo').onclick = () => {
   save(); $('dlgPromo').close(); render();
 };
 
+// ================= 개인별 진도 기록 (1:1 수업) =================
+function sampleProgress() {
+  const book = {
+    수학: { 초: ['분수의 나눗셈', '소수의 나눗셈', '비와 비율'], 중: ['일차함수의 뜻', '일차함수 그래프', '기울기와 절편'],
+      중3: ['이차방정식 복습', '이차함수 그래프', '이차함수 최댓값·최솟값'], 고: ['집합의 연산', '명제와 조건', '절대부등식'] },
+    과학: { 중: ['물질의 상태 변화', '열에너지 이동', '비열과 열팽창'], 고: ['화학 결합', '생명 시스템의 단위', '물질대사와 효소'] },
+  };
+  const out = [];
+  db.students.filter(s => s.status === '재원').forEach(s => classesOf(s).forEach(c => {
+    const lv = s.grade[0] === '초' ? '초' : s.grade === '중3' && c.subject === '수학' ? '중3' : s.grade[0] === '중' ? '중' : '고';
+    const lessons = book[c.subject][lv] || book[c.subject]['중'];
+    let d = today(), dates = [], g = 0;
+    while (dates.length < 3 && g++ < 60) { if (c.days.includes(wdNum(d)) && d < today()) dates.push(d); d = addDays(d, -1); } // 지난 수업 3번
+    dates.reverse().forEach((date, i) => out.push({ id: uid('p'), sid: s.id, subject: c.subject, date, teacher: c.teacher,
+      content: lessons[i] + (c.subject === '수학' ? ` (p.${60 + i * 8}~${67 + i * 8})` : ''), homework: i === 2 ? '교재 해당 단원 문제 풀기' : '',
+      memo: i === 2 && s.note && s.note.includes('실수') ? '계산 실수 줄이기 연습 계속' : '' }));
+  }));
+  return out;
+}
+const pgOf = s => db.progress.filter(p => p.sid === s.id).sort((a, b) => b.date.localeCompare(a.date));
+const subsOf = s => { const { math, sci } = subjectsOf(s.classIds || []); return [math && '수학', sci && '과학'].filter(Boolean); };
+let pgSel = '';
+$('pgStudent').onchange = () => { pgSel = $('pgStudent').value; renderProgress(); };
+function goProgress(sid) { pgSel = sid; showTab('progress'); }
+function renderProgress() {
+  const studs = db.students.filter(s => s.status !== '퇴원').sort((a, b) => a.name.localeCompare(b.name));
+  if (pgSel && !studs.some(s => s.id === pgSel)) pgSel = '';
+  $('pgStudent').innerHTML = '<option value="">전체 학생 최근 진도 한눈에</option>' + studs.map(s => `<option value="${s.id}">${esc(s.name)} (${s.grade}) 진도 전체 보기</option>`).join('');
+  $('pgStudent').value = pgSel;
+  if (!pgSel) { // 학생·과목마다 가장 최근 기록
+    const rows = studs.flatMap(s => subsOf(s).map(sub => ({ s, sub, p: pgOf(s).find(x => x.subject === sub) })));
+    $('pgTable').innerHTML = '<tr><th>학생</th><th>과목</th><th>최근 수업</th><th>나간 진도</th><th>숙제</th><th>선생님</th></tr>' + rows.map(({ s, sub, p }) => {
+      const old = p && dayDiff(p.date, today()) > 7;
+      return `<tr class="click" data-pgs="${s.id}"><td><b>${esc(s.name)}</b> <span class="muted small">${s.grade}</span></td><td>${subjTag(sub)}</td>` +
+        (p ? `<td>${mdw(p.date)}${old ? ' <span class="tag soon">일주일 넘음</span>' : ''}</td><td style="white-space:normal">${esc(p.content)}</td>
+          <td class="small" style="white-space:normal">${esc(p.homework) || '-'}</td><td class="small">${esc(tLabel(p.teacher))}</td>`
+           : '<td colspan="4" class="muted small">아직 기록이 없어요</td>') + '</tr>';
+    }).join('');
+    document.querySelectorAll('[data-pgs]').forEach(tr => tr.onclick = () => { pgSel = tr.dataset.pgs; renderProgress(); });
+  } else { // 한 학생 기록 전체
+    const s = db.students.find(x => x.id === pgSel), list = pgOf(s);
+    $('pgTable').innerHTML = (s.note ? `<caption style="text-align:left;padding-bottom:8px">✍️ <b>${esc(s.note)}</b></caption>` : '') + (list.length
+      ? '<tr><th>날짜</th><th>과목</th><th>나간 진도</th><th>숙제</th><th>선생님</th><th>메모</th></tr>' + list.map(p =>
+        `<tr class="click" data-pgid="${p.id}"><td>${mdw(p.date)}</td><td>${subjTag(p.subject)}</td><td style="white-space:normal"><b>${esc(p.content)}</b></td>
+          <td class="small" style="white-space:normal">${esc(p.homework) || '-'}</td><td class="small">${esc(tLabel(p.teacher))}</td><td class="muted small" style="white-space:normal">${esc(p.memo)}</td></tr>`).join('')
+      : '<tr><td class="empty">아직 진도 기록이 없어요</td></tr>');
+    document.querySelectorAll('[data-pgid]').forEach(tr => tr.onclick = () => openProgress(tr.dataset.pgid));
+  }
+}
+const pgForm = $('pgForm'); let editingPg = null;
+// 그 학생이 그 과목을 듣는 수업의 선생님 (기본값)
+const teacherFor = (sid, sub) => { const s = db.students.find(x => x.id === sid); return (s && classesOf(s).find(c => c.subject === sub)?.teacher) || ''; };
+function openProgress(id) {
+  editingPg = id || null; fillTeacherList();
+  const studs = db.students.filter(s => s.status !== '퇴원').sort((a, b) => a.name.localeCompare(b.name));
+  const sid0 = pgSel || studs[0]?.id, sub0 = subsOf(db.students.find(x => x.id === sid0) || {})[0] || '수학';
+  const p = db.progress.find(x => x.id === id) || { sid: sid0, subject: sub0, date: today(), teacher: teacherFor(sid0, sub0), content: '', homework: '', memo: '' };
+  $('pgTitle').textContent = id ? '진도 기록 수정' : '진도 기록';
+  $('pgDel').style.visibility = id ? 'visible' : 'hidden';
+  $('pgSid').innerHTML = studs.map(s => `<option value="${s.id}">${esc(s.name)} (${s.grade})</option>`).join('');
+  for (const k of ['sid', 'subject', 'date', 'teacher', 'content', 'homework', 'memo']) pgForm[k].value = p[k] ?? '';
+  $('dlgProgress').showModal();
+}
+// 학생·과목을 바꾸면 선생님 칸을 알맞게
+$('pgSid').onchange = () => { const subs = subsOf(db.students.find(x => x.id === $('pgSid').value)); if (subs.length && !subs.includes($('pgSub').value)) $('pgSub').value = subs[0];
+  if (!editingPg) pgForm.teacher.value = teacherFor($('pgSid').value, $('pgSub').value); };
+$('pgSub').onchange = () => { if (!editingPg) pgForm.teacher.value = teacherFor($('pgSid').value, $('pgSub').value); };
+$('addProgress').onclick = () => openProgress();
+pgForm.onsubmit = e => {
+  e.preventDefault();
+  const data = { sid: pgForm.sid.value, subject: pgForm.subject.value, date: pgForm.date.value, teacher: pgForm.teacher.value.trim(),
+    content: pgForm.content.value.trim(), homework: pgForm.homework.value.trim(), memo: pgForm.memo.value.trim() };
+  if (editingPg) Object.assign(db.progress.find(x => x.id === editingPg), data); else db.progress.push({ id: uid('p'), ...data });
+  save(); $('dlgProgress').close(); render();
+};
+$('pgDel').onclick = () => {
+  if (!confirm('이 진도 기록을 삭제할까요?')) return;
+  db.progress = db.progress.filter(x => x.id !== editingPg); save(); $('dlgProgress').close(); render();
+};
+
 // ================= 학생 한 명 모아보기 =================
-// 여기저기 흩어진 정보(수업·진도·시험·보충·원비·문제집·성적)를 학생 기준으로 모아서 보여줌
+// 여기저기 흩어진 정보(수업·시험·보충·원비·문제집·성적)를 학생 기준으로 모아서 보여줌
 let profileId = null;
 function openProfile(id) {
   profileId = id; const s = db.students.find(x => x.id === id); if (!s) return;
   const t = today(), m0 = thisMonth();
   const cls = classesOf(s);
-  const lastPg = c => db.progress.filter(p => p.cid === c.id).sort((a, b) => b.date.localeCompare(a.date))[0];
-  const classBox = cls.length ? cls.map(c => { const p = lastPg(c);
-    return `<div><b>${esc(c.name)}</b> ${daysText(c)} ${c.start}~${c.end} <span class="muted small">· ${esc(c.teacher)}</span>
-      ${p ? `<div class="muted small">최근 진도 (${md(p.date)}) ${esc(p.content)}${p.homework ? ` · 숙제 ${esc(p.homework)}` : ''}</div>` : ''}</div>`; }).join('') : '<span class="muted">듣는 반이 없어요</span>';
+  const classBox = cls.length ? cls.map(c => { const p = pgOf(s).find(x => x.subject === c.subject);
+    return `<div><b>${esc(c.name)}</b> ${daysText(c)} ${c.start}~${c.end} <span class="muted small">· ${esc(tLabel(c.teacher))}</span>
+      ${p ? `<div class="muted small">최근 진도 (${md(p.date)}) ${esc(p.content)}${p.homework ? ` · 숙제 ${esc(p.homework)}` : ''}</div>` : ''}</div>`; }).join('')
+      + `<button class="btn sm" style="margin-top:6px" onclick="$('dlgProfile').close();goProgress('${s.id}')">📒 진도 전체 보기</button>`
+    : '<span class="muted">듣는 수업이 없어요</span>';
   const chs = upChanges(s);
   const exams = db.exams.filter(ex => ex.end >= t && examStudents(ex).includes(s));
   const mks = upMakeups(s);
@@ -1320,7 +1415,6 @@ function renderTT() {
     renderTT();
   });
   document.querySelectorAll('.ttcard').forEach(c => c.onclick = () => openClass(c.dataset.cid));
-  renderProgress();
 }
 function ttGridHTML(classes) {
   const dow = new Date().getDay();
@@ -1339,72 +1433,6 @@ function ttGridHTML(classes) {
 }
 $('showNames').onchange = renderTT;
 
-// ================= 반별 진도 기록 =================
-function sampleProgress() {
-  const book = {
-    c1: ['분수의 나눗셈 (p.40~45)', '소수의 나눗셈 (p.46~51)', '비와 비율 (p.52~57)'],
-    c2: ['일차함수 뜻 (p.70~77)', '일차함수 그래프 (p.78~85)', '기울기와 절편 (p.86~91)'],
-    c3: ['이차방정식 풀이 복습', '이차함수 그래프 (p.110~118)', '이차함수 최댓값·최솟값'],
-    c4: ['집합의 연산', '명제와 조건', '절대부등식'],
-    c5: ['물질의 상태 변화', '열에너지 이동', '비열과 열팽창'],
-    c6: ['화학 결합', '생명 시스템 단위', '물질대사와 효소'],
-  };
-  const out = [];
-  db.classes.forEach(c => {
-    const lessons = book[c.id]; if (!lessons) return;
-    let d = today(), dates = [], guard = 0;
-    while (dates.length < 3 && guard++ < 60) { if (c.days.includes(wdNum(d)) && d < today()) dates.push(d); d = addDays(d, -1); } // 지난 수업 3번
-    dates.reverse().forEach((date, i) => out.push({ id: uid('p'), cid: c.id, date, content: lessons[i], homework: i === 2 ? '교재 해당 단원 문제 풀기' : '',
-      teacher: c.teacher, memo: i === 2 && c.subject === '수학' ? '다음 시간 쪽지시험' : '' }));
-  });
-  return out;
-}
-$('pgClass').onchange = () => renderProgress();
-function renderProgress() {
-  const sel = $('pgClass'), cur = sel.value;
-  sel.innerHTML = '<option value="">반별 최근 진도 한눈에</option>' + db.classes.map(c => `<option value="${c.id}">${esc(c.name)} 진도 전체 보기</option>`).join('');
-  sel.value = db.classes.some(c => c.id === cur) ? cur : '';
-  const byDate = (a, b) => b.date.localeCompare(a.date);
-  if (!sel.value) { // 반마다 가장 최근 진도
-    $('pgTable').innerHTML = '<tr><th>반</th><th>최근 수업</th><th>나간 진도</th><th>숙제</th><th>수업한 사람</th></tr>' + db.classes.map(c => {
-      const p = db.progress.filter(x => x.cid === c.id).sort(byDate)[0];
-      return `<tr class="click" data-pgc="${c.id}"><td><b>${esc(c.name)}</b></td>${p ? `<td>${mdw(p.date)}</td><td style="white-space:normal">${esc(p.content)}</td>
-        <td class="small" style="white-space:normal">${esc(p.homework) || '-'}</td><td class="small">${esc(p.teacher)}</td>` : '<td colspan="4" class="muted small">아직 기록이 없어요</td>'}</tr>`;
-    }).join('');
-    document.querySelectorAll('[data-pgc]').forEach(tr => tr.onclick = () => { sel.value = tr.dataset.pgc; renderProgress(); });
-  } else { // 한 반의 진도 전체
-    const list = db.progress.filter(x => x.cid === sel.value).sort(byDate);
-    $('pgTable').innerHTML = list.length ? '<tr><th>날짜</th><th>나간 진도</th><th>숙제</th><th>수업한 사람</th><th>메모</th></tr>' + list.map(p =>
-      `<tr class="click" data-pgid="${p.id}"><td>${mdw(p.date)}</td><td style="white-space:normal"><b>${esc(p.content)}</b></td><td class="small" style="white-space:normal">${esc(p.homework) || '-'}</td>
-        <td class="small">${esc(p.teacher)}</td><td class="muted small" style="white-space:normal">${esc(p.memo)}</td></tr>`).join('')
-      : '<tr><td class="empty">이 반은 아직 진도 기록이 없어요</td></tr>';
-    document.querySelectorAll('[data-pgid]').forEach(tr => tr.onclick = () => openProgress(tr.dataset.pgid));
-  }
-}
-const pgForm = $('pgForm'); let editingPg = null;
-function openProgress(id) {
-  editingPg = id || null; fillTeacherList();
-  // 기본 반: 지금 보고 있는 반 → 없으면 오늘 수업 중 첫 반
-  const dflt = $('pgClass').value || db.classes.filter(c => c.days.includes(new Date().getDay())).sort((a, b) => a.start.localeCompare(b.start))[0]?.id || db.classes[0]?.id;
-  const p = db.progress.find(x => x.id === id) || { cid: dflt, date: today(), content: '', homework: '', teacher: classOf(dflt)?.teacher || '', memo: '' };
-  $('pgTitle').textContent = id ? '진도 기록 수정' : '진도 기록';
-  $('pgDel').style.visibility = id ? 'visible' : 'hidden';
-  $('pgCid').innerHTML = db.classes.map(c => `<option value="${c.id}">${esc(c.name)} (${daysText(c)} ${c.start})</option>`).join('');
-  for (const k of ['cid', 'date', 'content', 'homework', 'teacher', 'memo']) pgForm[k].value = p[k] ?? '';
-  $('dlgProgress').showModal();
-}
-$('pgCid').onchange = () => { if (!editingPg) pgForm.teacher.value = classOf($('pgCid').value)?.teacher || ''; };
-$('addProgress').onclick = () => openProgress();
-pgForm.onsubmit = e => {
-  e.preventDefault();
-  const data = { cid: pgForm.cid.value, date: pgForm.date.value, content: pgForm.content.value.trim(), homework: pgForm.homework.value.trim(), teacher: pgForm.teacher.value.trim(), memo: pgForm.memo.value.trim() };
-  if (editingPg) Object.assign(db.progress.find(x => x.id === editingPg), data); else db.progress.push({ id: uid('p'), ...data });
-  save(); $('dlgProgress').close(); render();
-};
-$('pgDel').onclick = () => {
-  if (!confirm('이 진도 기록을 삭제할까요?')) return;
-  db.progress = db.progress.filter(x => x.id !== editingPg); save(); $('dlgProgress').close(); render();
-};
 $('printTT').onclick = () => { document.body.classList.add('print-tt'); window.print(); document.body.classList.remove('print-tt'); };
 
 // 아빠 폰으로 보낼 시간표 파일: 데이터를 파일 안에 넣어서 인터넷·저장소 없이 혼자 열리게 만듦 (보기 전용)
@@ -1744,12 +1772,12 @@ function sampleScores() {
   const t = today(), m0 = thisMonth(), tests = [], scores = {};
   let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
   for (let k = 3; k >= 0; k--) [['월중평가', 12], ['월말평가', 27]].forEach(([type, d]) => {
-    const date = `${monthOf(m0, k)}-${pad(d)}`; if (date <= t) tests.push({ id: uid('a'), type, date, subjects: ['수학', '과학'], memo: '' });
+    const date = `${monthOf(m0, k)}-${pad(d)}`; if (date <= t) tests.push({ id: uid('a'), type, date, subjects: ['수학'], memo: '' });
   });
   const base = {}; db.students.forEach((s, i) => base[s.id] = 58 + ((i * 37) % 33));
   const put = (key, sid, sub, n) => { ((scores[key] = scores[key] || {})[sid] = scores[key][sid] || {})[sub] = Math.max(25, Math.min(100, Math.round(n))); };
   const T = { kind: 'academy' };
-  tests.forEach((te, idx) => ['수학', '과학'].forEach(sub => takers({ ...T, date: te.date }, sub)
+  tests.forEach((te, idx) => ['수학'].forEach(sub => takers({ ...T, date: te.date }, sub)
     .forEach(s => put('a:' + te.id, s.id, sub, base[s.id] + idx * 1.4 + (sub === '과학' ? -3 : 0) + (rnd() - 0.5) * 12))));
   db.exams.filter(ex => ex.end < t).forEach(ex => subDates(ex).forEach(([sub]) =>
     takers({ kind: 'school', ref: ex, date: ex.start }, sub).forEach(s => put('e:' + ex.id, s.id, sub, base[s.id] - 4 + (rnd() - 0.5) * 14))));
@@ -1777,6 +1805,7 @@ function allTests() {
 }
 // 그 시험을 보는 학생: 학교 시험은 그 학교·학년, 학원 평가는 그 과목 듣는 재원생
 function takers(T, sub) {
+  if (T.kind === 'academy' && sub !== '수학') return []; // 학원 평가는 수학만
   const k = sub === '수학' ? 'math' : 'sci';
   const base = T.kind === 'school' ? examStudents(T.ref) : db.students.filter(s => s.status === '재원');
   return base.filter(s => subjectsOf(s.classIds || [])[k] && (!s.joined || s.joined <= T.date));
@@ -1794,7 +1823,7 @@ function renderScores() {
   const list = allTests(), t = today();
   if (!list.some(T => T.key === scSel)) scSel = (list.filter(T => T.date <= t).pop() || list[0])?.key;
   const opt = T => `<option value="${T.key}">${mdw(T.date)} · ${esc(T.label)}${T.date > t ? ' (예정)' : ''}</option>`;
-  $('scTest').innerHTML = `<optgroup label="학원 평가 (월중·월말)">${list.filter(T => T.kind === 'academy').reverse().map(opt).join('')}</optgroup>
+  $('scTest').innerHTML = `<optgroup label="학원 평가 (월중·월말 · 수학)">${list.filter(T => T.kind === 'academy').reverse().map(opt).join('')}</optgroup>
     <optgroup label="학교 시험">${list.filter(T => T.kind === 'school').reverse().map(opt).join('')}</optgroup>`;
   $('scTest').value = scSel || '';
   $('editTest').style.display = scSel?.startsWith('a:') ? '' : 'none';
@@ -1837,7 +1866,7 @@ function studentScoreView(s, withHead = true) {
     if (!pts.length) return `<div><h3 class="tt-sub ${sub === '과학' ? 'sci' : ''}">${sub}</h3><div class="empty">아직 점수가 없어요</div></div>`;
     const last = pts[pts.length - 1], prev = pts[pts.length - 2], diff = prev ? last.v - prev.v : null;
     return `<div><h3 class="tt-sub ${sub === '과학' ? 'sci' : ''}">${sub} <span class="muted small" style="font-weight:400">최근 ${last.v}점${diff == null ? '' : ` (${diff > 0 ? '▲' + diff : diff < 0 ? '▼' + -diff : '그대로'})`}</span></h3>
-      <div class="legend"><span><i class="line" style="background:var(--s1)"></i>${esc(s.name)}</span><span><i class="dash"></i>응시생 평균</span><span>● 학원 평가</span><span>◆ 학교 시험</span></div>
+      <div class="legend"><span><i class="line" style="background:var(--s1)"></i>${esc(s.name)}</span><span><i class="dash"></i>응시생 평균</span>${sub === '수학' ? '<span>● 학원 평가</span>' : ''}<span>◆ 학교 시험</span></div>
       ${scoreChart(pts, s.name, sub)}</div>`;
   }).join('');
   // 표로 보기
@@ -1870,19 +1899,17 @@ function scoreChart(pts, name, sub) {
 const teForm = $('teForm'); let editingTe = null;
 function openTest(id) {
   editingTe = id || null;
-  const te = db.tests.find(x => x.id === id) || { type: new Date().getDate() < 20 ? '월중평가' : '월말평가', date: today(), subjects: ['수학', '과학'], memo: '' };
+  const te = db.tests.find(x => x.id === id) || { type: new Date().getDate() < 20 ? '월중평가' : '월말평가', date: today(), subjects: ['수학'], memo: '' };
   $('teTitle').textContent = id ? '학원 평가 수정' : '학원 평가 만들기';
   $('teDel').style.visibility = id ? 'visible' : 'hidden';
   teForm.type.value = te.type; teForm.date.value = te.date; teForm.memo.value = te.memo || '';
-  teForm.math.checked = te.subjects.includes('수학'); teForm.sci.checked = te.subjects.includes('과학');
   $('dlgTest').showModal();
 }
 $('addTest').onclick = () => openTest();
 $('editTest').onclick = () => scSel?.startsWith('a:') && openTest(scSel.slice(2));
 teForm.onsubmit = e => {
   e.preventDefault();
-  const subjects = [teForm.math.checked && '수학', teForm.sci.checked && '과학'].filter(Boolean);
-  if (!subjects.length) { alert('과목을 하나 이상 골라 주세요'); return; }
+  const subjects = ['수학'];
   const data = { type: teForm.type.value, date: teForm.date.value, subjects, memo: teForm.memo.value.trim() };
   if (editingTe) Object.assign(db.tests.find(x => x.id === editingTe), data);
   else { const id = uid('a'); db.tests.push({ id, ...data }); scSel = 'a:' + id; }
@@ -2346,7 +2373,7 @@ function render() {
   $('lastBackup').textContent = db.settings.lastBackup ? `마지막 백업 ${md(db.settings.lastBackup)}` : '아직 백업 안 함';
   document.title = (db.settings.name || ACADEMY) + ' 관리';
   const on = document.querySelector('section.on').id;
-  ({ home: renderHome, students: renderStudents, teachers: renderTeachers, makeups: renderMakeups, timetable: renderTT, exams: renderExams, scores: renderScores, fees: renderFees, books: renderBooks, costs: renderCosts, messages: () => { fillWho($('mWho').value); renderMsgs(); } })[on]();
+  ({ home: renderHome, students: renderStudents, teachers: renderTeachers, makeups: renderMakeups, timetable: renderTT, exams: renderExams, scores: renderScores, progress: renderProgress, fees: renderFees, books: renderBooks, costs: renderCosts, messages: () => { fillWho($('mWho').value); renderMsgs(); } })[on]();
 }
 // 큰 글씨 모드: 이 기기에서만 기억 (폰은 크게, 컴퓨터는 보통 이렇게 따로 쓸 수 있게)
 function setBig(on) {

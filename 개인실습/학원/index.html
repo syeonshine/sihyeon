@@ -285,6 +285,7 @@
         <select id="fClass"><option value="">전체 반</option></select>
         <select id="fStatus"><option value="재원">재원</option><option value="">전체 상태</option><option value="휴원">휴원</option><option value="퇴원">퇴원</option></select>
         <select id="fSort" aria-label="정렬"><option value="name">이름 가나다순</option><option value="gradeAsc">학년 오름차순 (초→고)</option><option value="gradeDesc">학년 내림차순 (고→초)</option></select>
+        <button class="btn" id="importBtn">📋 엑셀로 한꺼번에</button>
         <button class="btn" id="promoBtn">🎓 새 학년 올리기</button>
         <button class="btn primary" id="addStudent">+ 원생 등록</button>
       </div>
@@ -447,8 +448,8 @@
   </section>
 
   <footer>
-    데이터는 이 브라우저에만 저장돼요 · 지금 들어있는 학생은 모두 연습용 가짜 데이터예요 · <span id="lastBackup"></span><br>
-    <a id="backupBtn">백업 파일 저장</a>·<a id="restoreBtn">백업 불러오기</a>·<a id="resetBtn">연습 데이터로 되돌리기</a>
+    데이터는 이 브라우저에만 저장돼요 · <span id="footMode">지금 들어있는 학생은 모두 연습용 가짜 데이터예요</span> · <span id="lastBackup"></span><br>
+    <a id="backupBtn">백업 파일 저장</a>·<a id="restoreBtn">백업 불러오기</a><span id="practiceLinks">·<a id="resetBtn">연습 데이터로 되돌리기</a>·<a id="freshBtn"><b>진짜 데이터로 새로 시작</b></a></span>
     <input type="file" id="restoreFile" accept=".json" hidden>
   </footer>
 </main>
@@ -553,6 +554,33 @@
   <div class="table-wrap"><table id="bankTable"></table></div>
   <div class="actions"><span class="muted small" id="bankInfo"></span>
     <span style="display:flex;gap:8px"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn primary" id="bankApply">체크한 것 납부 처리</button></span></div>
+</div></dialog>
+
+<!-- 진짜 데이터로 새로 시작 -->
+<dialog id="dlgFresh"><form id="frForm">
+  <h2>🧹 연습 데이터 지우고 새로 시작</h2>
+  <div class="hint">가짜 학생·반·강사·시험·성적·진도·돈 기록을 <b>모두 지우고</b> 진짜 데이터를 넣을 준비를 해요.<br>
+    지우기 전에 지금 내용을 <b>백업 파일로 자동 저장</b>해요. 학원 이름은 그대로 남아요.</div>
+  <div class="field"><label>남겨둘 것</label><div class="checks">
+    <label><input type="checkbox" name="keepFixed" checked> 고정비 항목 이름 (월세·관리비·전기요금 등, 금액은 0원으로 바꿔서)</label></div></div>
+  <div class="field"><label>정말 지우려면 아래 칸에 <b>새로 시작</b>이라고 써 주세요</label><input name="typed" autocomplete="off" placeholder="새로 시작"></div>
+  <div class="actions"><span></span>
+    <span style="display:flex;gap:8px"><button type="button" class="btn" data-close>취소</button><button class="btn primary" style="background:var(--warn);border-color:var(--warn)">지우고 새로 시작</button></span></div>
+</form></dialog>
+
+<!-- 엑셀로 원생 한꺼번에 넣기 -->
+<dialog id="dlgImport" class="wide"><div class="pf">
+  <h2>📋 엑셀로 원생 한꺼번에 넣기</h2>
+  <div id="imFresh"></div>
+  <div class="hint">① 엑셀에서 칸 순서를 아래처럼 맞추고 ② 학생 줄을 드래그해서 복사(Ctrl+C) ③ 아래 칸에 붙여넣기(Ctrl+V)<br>
+    칸 순서: <b>이름</b> · 학년 · 학교 · 학부모 연락처 · 입금자명 · 월 원비 · 납부일 · 입학일 · 한줄평
+    <span class="muted">(이름만 꼭 필요하고 나머지는 비워도 돼요 · 첫 줄이 칸 이름이면 알아서 빼요)</span></div>
+  <div class="toolbar"><button type="button" class="btn sm" id="imTemplate">엑셀 첫 줄(칸 이름) 복사하기</button></div>
+  <textarea id="imText" rows="7" placeholder="이름&#9;학년&#9;학교&#9;학부모 연락처&#9;입금자명&#9;월 원비&#9;납부일&#9;입학일&#9;한줄평&#10;홍길동&#9;중2&#9;새봄중&#9;010-0000-0000&#9;홍판서&#9;320000&#9;5&#9;2026-03-02&#9;성실함"></textarea>
+  <div class="toolbar" style="margin-top:8px"><button type="button" class="btn primary" id="imRun">미리보기</button><span class="muted small" id="imInfo"></span></div>
+  <div class="table-wrap"><table id="imTable"></table></div>
+  <div class="actions"><span class="muted small">듣는 수업(반)은 등록한 다음 학생마다 골라 주세요.</span>
+    <span style="display:flex;gap:8px"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn primary" id="imApply">체크한 학생 등록하기</button></span></div>
 </div></dialog>
 
 <!-- 새 학년 올리기 -->
@@ -1017,7 +1045,7 @@ function renderAlerts() {
   if (dueToday.length) items.push(['soon', `<b>오늘 원비 납부일입니다</b> · ${names(dueToday)}`, ['문자', "goMsg('fee')"]]);
   if (dueSoon.length) items.push(['info', `3일 안에 원비 납부일 · ${dueSoon.map(s => `${esc(s.name)}(${md(dueDate(s, m))})`).join(', ')}`, ['원비', "showTab('fees')"]]);
   // 2) 고정비: 지났는데 체크 안 함 / 오늘 / 3일 안
-  const fx = allFixed().filter(f => !costRec(f, m).paid).map(f => ({ f, d: dayDiff(t, dueDate({ payDay: f.day }, m)) }));
+  const fx = allFixed().filter(f => !costRec(f, m).paid && costAmt(f, m) > 0).map(f => ({ f, d: dayDiff(t, dueDate({ payDay: f.day }, m)) }));
   const fxLate = fx.filter(x => x.d < 0), fxToday = fx.filter(x => x.d === 0), fxSoon = fx.filter(x => x.d > 0 && x.d <= 3);
   const fxTxt = list => list.map(({ f }) => `${esc(f.name)} ${won(costAmt(f, m))}`).join(', ');
   if (fxLate.length) items.push(['late', `<b>날짜 지났는데 '냄' 체크 안 한 돈</b> · ${fxTxt(fxLate)}`, ['운영비', "showTab('costs')"]]);
@@ -1188,6 +1216,78 @@ $('rpPrint').onclick = () => {
   $('printArea').innerHTML = $('rpBody').innerHTML; $('dlgReport').close();
   document.body.classList.add('print-report'); window.print(); document.body.classList.remove('print-report');
   $('dlgReport').showModal();
+};
+
+// ================= 진짜 데이터로 새로 시작 =================
+const frForm = $('frForm');
+$('freshBtn').onclick = () => { frForm.reset(); $('dlgFresh').showModal(); };
+frForm.onsubmit = e => {
+  e.preventDefault();
+  if (frForm.typed.value.trim() !== '새로 시작') { alert("실수로 지우지 않게, 칸에 '새로 시작'이라고 정확히 써 주세요"); return; }
+  download(`학원관리_연습데이터_백업_${today()}.json`, JSON.stringify(db, null, 2), 'application/json'); // 혹시 몰라 지우기 전 백업
+  const fixed = frForm.keepFixed.checked ? db.fixedCosts.map(f => ({ ...f, amount: 0 })) : [];
+  db = { students: [], classes: [], teachers: [], pays: {}, books: [], exams: [], tests: [], scores: {}, progress: [], makeups: [], changes: [],
+    fixedCosts: fixed, costPaid: {}, expenses: [], settings: { name: db.settings.name || ACADEMY, real: true, startedAt: today() },
+    notesSeeded: true, payerSeeded: true, historySeeded: true, salarySeeded: true }; // seeded 표시: 연습 데이터가 다시 채워지지 않게
+  fixData(); save(); $('dlgFresh').close(); showTab('students');
+  alert('깨끗하게 새로 시작했어요!\n\n순서 추천: ① [강사]에서 강사 등록 → ② [반별 시간표]에서 수업 만들기 → ③ [원생]에서 📋 엑셀로 한꺼번에 넣기 → ④ 학생마다 듣는 수업 고르기');
+};
+
+// ================= 엑셀로 원생 한꺼번에 넣기 =================
+// 엑셀에서 복사하면 칸 사이가 탭(\t)으로 들어옴. 쉼표로 나눈 글도 받아줌
+const IM_COLS = ['이름', '학년', '학교', '학부모 연락처', '입금자명', '월 원비', '납부일', '입학일', '한줄평'];
+const normGrade = v => { v = String(v || '').replace(/\s/g, ''); if (GRADES.includes(v)) return v;
+  const m = v.match(/^(초|중|고)(?:등학교|등|학교)?(\d)(?:학년)?$/); return m && GRADES.includes(m[1] + m[2]) ? m[1] + m[2] : ''; }; // 중2, 중학교2학년, 고등학교 1학년
+const normPhone = v => { const d = String(v || '').replace(/\D/g, '');
+  return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : String(v || '').trim(); };
+const normMoney = v => { v = String(v || '').replace(/[,\s원]/g, ''); const m = v.match(/^(\d+(?:\.\d+)?)만$/); return m ? Math.round(+m[1] * 10000) : (+v || 0); }; // 320,000 · 32만
+const normDay = v => { const n = parseInt(String(v || '').replace(/\D/g, ''), 10); return n >= 1 && n <= 31 ? n : 0; };
+const normDate = v => { const m = String(v || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); return m ? `${m[1]}-${pad(+m[2])}-${pad(+m[3])}` : ''; };
+let imRows = [];
+$('importBtn').onclick = () => {
+  $('imFresh').innerHTML = !db.settings.real && db.students.length
+    ? `<div class="hint" style="background:var(--warn-soft);color:var(--warn)">⚠️ 지금은 <b>연습용 가짜 학생</b>이 들어 있어요. 진짜 학생을 넣을 거면 먼저 맨 아래 [진짜 데이터로 새로 시작]을 해 주세요. 안 그러면 섞여요!</div>` : '';
+  $('imTable').innerHTML = ''; $('imInfo').textContent = ''; $('dlgImport').showModal();
+};
+$('imTemplate').onclick = async () => {
+  try { await navigator.clipboard.writeText(IM_COLS.join('\t')); $('imTemplate').textContent = '복사됨 ✓ 엑셀 첫 줄에 붙여넣으세요'; }
+  catch (e) { $('imText').value = IM_COLS.join('\t'); $('imText').select(); }
+};
+$('imRun').onclick = () => {
+  const lines = $('imText').value.split(/\r?\n/).filter(l => l.trim());
+  const seen = new Set();
+  imRows = lines.map(l => l.includes('\t') ? l.split('\t') : l.split(','))
+    .filter((c, i) => !(i === 0 && (c[0] || '').includes('이름'))) // 칸 이름 줄 빼기
+    .map(c => c.map(x => (x || '').trim()))
+    .filter(c => c[0])
+    .map(c => {
+      const r = { name: c[0], grade: normGrade(c[1]), gradeRaw: c[1] || '', school: c[2] || '', phone: normPhone(c[3]), payer: c[4] || '',
+        fee: normMoney(c[5]), payDay: normDay(c[6]) || 1, joined: normDate(c[7]) || today(), note: c[8] || '' };
+      const key = r.name + '|' + r.school;
+      r.dup = db.students.some(s => s.name === r.name && (s.school || '') === r.school) ? '이미 등록된 학생' : seen.has(key) ? '붙여넣은 내용에 두 번 있음' : '';
+      seen.add(key); return r;
+    });
+  if (!imRows.length) { $('imTable').innerHTML = '<tr><td class="empty">학생 줄을 못 찾았어요. 엑셀에서 복사한 걸 그대로 붙여넣어 주세요</td></tr>'; $('imInfo').textContent = ''; return; }
+  $('imTable').innerHTML = '<tr><th>등록</th><th>이름</th><th>학년</th><th>학교</th><th>학부모 연락처</th><th class="right">월 원비</th><th>납부일</th><th>확인할 것</th></tr>' + imRows.map((r, i) => {
+    const warn = [r.dup && `<span class="tag off">${r.dup}</span>`, !r.grade && `<span class="tag late">학년 골라 주세요${r.gradeRaw ? ` ('${esc(r.gradeRaw)}')` : ''}</span>`,
+      !r.fee && '<span class="tag soon">원비 0원</span>'].filter(Boolean).join(' ') || '<span class="tag paid">괜찮아요</span>';
+    return `<tr><td><input type="checkbox" data-im="${i}" ${r.dup ? '' : 'checked'} style="width:auto"></td><td><b>${esc(r.name)}</b></td>
+      <td><select data-img="${i}" style="width:auto;padding:4px 6px"><option value="">고르기</option>${GRADES.map(g => `<option ${g === r.grade ? 'selected' : ''}>${g}</option>`).join('')}</select></td>
+      <td>${esc(r.school) || '-'}</td><td class="small">${esc(r.phone) || '-'}</td><td class="right">${won(r.fee)}</td><td>매월 ${r.payDay}일</td><td>${warn}</td></tr>`;
+  }).join('');
+  document.querySelectorAll('[data-img]').forEach(sel => sel.onchange = () => { imRows[+sel.dataset.img].grade = sel.value; });
+  const ok = imRows.filter(r => !r.dup && r.grade).length;
+  $('imInfo').textContent = `${imRows.length}명 읽었어요 · 바로 등록 가능 ${ok}명${imRows.length - ok ? ` · 확인 필요 ${imRows.length - ok}명` : ''}`;
+};
+$('imApply').onclick = () => {
+  const pick = imRows.filter((r, i) => document.querySelector(`[data-im="${i}"]`)?.checked);
+  if (!pick.length) { alert('등록할 학생을 체크해 주세요'); return; }
+  const noGrade = pick.filter(r => !r.grade);
+  if (noGrade.length) { alert(`학년이 비어 있는 학생이 있어요: ${noGrade.map(r => r.name).join(', ')}\n표에서 학년을 골라 주세요`); return; }
+  pick.forEach(r => db.students.push({ id: uid('s'), name: r.name, grade: r.grade, school: r.school, phone: r.phone, payer: r.payer, fee: r.fee, payDay: r.payDay,
+    status: '재원', joined: r.joined, left: '', note: r.note, memo: '', classIds: [] }));
+  save(); $('dlgImport').close(); $('imText').value = ''; render();
+  alert(`${pick.length}명 등록했어요!\n이제 학생을 눌러서 [정보 수정]에서 듣는 수업(반)을 골라 주세요.${pick.some(r => !r.fee) ? '\n원비가 0원인 학생도 같이 고쳐 주세요.' : ''}`);
 };
 
 // ================= 새 학년 올리기 =================
@@ -2380,6 +2480,9 @@ $('resetBtn').onclick = () => { if (confirm('지금까지 입력한 내용을 �
 function render() {
   $('acTitle').textContent = db.settings.name || ACADEMY;
   $('lastBackup').textContent = db.settings.lastBackup ? `마지막 백업 ${md(db.settings.lastBackup)}` : '아직 백업 안 함';
+  // 진짜 데이터를 쓰기 시작하면 '연습 데이터로 되돌리기'는 숨김 (실수로 누르면 진짜 데이터가 지워지니까)
+  $('footMode').textContent = db.settings.real ? `진짜 데이터 사용 중 (${md(db.settings.startedAt || today())}부터)` : '지금 들어있는 학생은 모두 연습용 가짜 데이터예요';
+  $('practiceLinks').hidden = !!db.settings.real;
   document.title = (db.settings.name || ACADEMY) + ' 관리';
   const on = document.querySelector('section.on').id;
   ({ home: renderHome, students: renderStudents, teachers: renderTeachers, makeups: renderMakeups, timetable: renderTT, exams: renderExams, scores: renderScores, progress: renderProgress, fees: renderFees, books: renderBooks, costs: renderCosts, messages: () => { fillWho($('mWho').value); renderMsgs(); } })[on]();

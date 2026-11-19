@@ -366,6 +366,7 @@
         <input type="month" id="month">
         <select id="fPaid"><option value="">전체</option><option value="unpaid">미납만</option><option value="late">연체만</option><option value="paid">납부만</option></select>
         <span class="grow"></span>
+        <button class="btn primary" id="bankBtn">🏦 계좌 입금 맞춰보기</button>
         <button class="btn" id="csvBtn">엑셀(CSV)로 받기</button>
       </div>
       <div class="stats" id="feeStats"></div>
@@ -453,6 +454,7 @@
     <div class="field"><label>입학일</label><input name="joined" type="date"></div>
     <div class="field"><label>퇴원일 (퇴원으로 바꾸면 자동으로 오늘)</label><input name="left" type="date"></div>
   </div>
+  <div class="field"><label>🏦 입금자명 (계좌이체할 때 찍히는 이름, 보통 부모님 이름 · 여러 개면 쉼표로)</label><input name="payer" placeholder="예: 김미영"></div>
   <div class="field"><label>✍️ 원장 한줄평 (이 학생은 어떤 학생?)</label><input name="note" maxlength="60" placeholder="예: 꼼꼼한데 시험 때 긴장을 많이 함"></div>
   <div class="field"><label>메모 (상담 내용, 특이사항 · 내부용)</label><textarea name="memo" rows="3"></textarea></div>
   <div class="actions">
@@ -523,6 +525,18 @@
 </form></dialog>
 
 <datalist id="teacherList"></datalist>
+
+<!-- 계좌 입금 맞춰보기 -->
+<dialog id="dlgBank" class="wide"><div class="pf">
+  <h2>🏦 계좌 입금 맞춰보기</h2>
+  <div class="hint">은행 앱·인터넷뱅킹에서 <b>입금 내역</b>을 복사해서 아래에 붙여넣으세요. 한 줄에 입금 하나씩이면 돼요.<br>
+    입금자 이름과 금액으로 <b>아직 원비를 안 낸 학생</b>을 찾아줘요. 붙여넣은 내역은 저장되지 않아요.</div>
+  <textarea id="bankText" rows="6" placeholder="예)&#10;2026.11.19 김미영 320,000&#10;11/18 이정훈 550,000 잔액 3,210,000&#10;11.17 오지은 320,000"></textarea>
+  <div class="toolbar" style="margin-top:8px"><span class="muted small">어느 달 원비?</span><input type="month" id="bankMonth"><button type="button" class="btn primary" id="bankRun">찾아보기</button></div>
+  <div class="table-wrap"><table id="bankTable"></table></div>
+  <div class="actions"><span class="muted small" id="bankInfo"></span>
+    <span style="display:flex;gap:8px"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn primary" id="bankApply">체크한 것 납부 처리</button></span></div>
+</div></dialog>
 
 <!-- 새 학년 올리기 -->
 <dialog id="dlgPromo" class="wide"><form id="prForm" class="pf">
@@ -839,6 +853,11 @@ function fixData() {
   if (!Array.isArray(db.makeups)) Object.assign(db, sampleSchedule());
   // 퇴원했는데 퇴원일이 없는 연습 학생(서다은)은 지난달 퇴원으로
   db.students.forEach(s => { if (s.id === 's11' && s.status === '퇴원' && !s.left) s.left = `${monthOf(thisMonth(), 1)}-20`; });
+  if (!db.payerSeeded) { // 연습용 입금자명 (부모님 이름, 가짜)
+    const P = { s3: '박은정', s5: '정민호', s6: '강수정', s10: '오지은', s12: '신현주' };
+    db.students.forEach(s => { if (P[s.id] && s.payer == null) s.payer = P[s.id]; });
+    db.payerSeeded = true;
+  }
   if (!db.notesSeeded) { // 연습용 한줄평
     const notes = ['꼼꼼한데 시험 때 긴장을 많이 함', '질문이 많고 성실함. 과학을 특히 좋아함', '이해가 빠르지만 실수가 잦음', '조용하지만 끝까지 해내는 스타일',
       '내신 욕심이 많고 자기주도적', '머리는 좋은데 숙제를 미룸', '밝고 적극적, 선행 속도 빠름', '최상위권 목표, 심화 문제 좋아함', '', '기초가 약해서 꾸준히 봐줘야 함', '', '아직 적응 중, 표정이 밝아짐'];
@@ -1244,7 +1263,7 @@ function openStudent(id) {
     { name: '', grade: '중1', school: '', phone: '', classIds: [], fee: 0, payDay: 5, status: '재원', joined: today(), memo: '' };
   $('sTitle').textContent = id ? '원생 정보 수정' : '원생 등록';
   $('sDel').style.visibility = id ? 'visible' : 'hidden';
-  for (const k of ['name', 'grade', 'school', 'phone', 'fee', 'payDay', 'status', 'joined', 'left', 'note', 'memo']) sForm[k].value = s[k] ?? '';
+  for (const k of ['name', 'grade', 'school', 'phone', 'fee', 'payDay', 'status', 'joined', 'left', 'payer', 'note', 'memo']) sForm[k].value = s[k] ?? '';
   $('sClasses').innerHTML = db.classes.length ? db.classes.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c =>
     `<label><input type="checkbox" value="${c.id}" ${(s.classIds || []).includes(c.id) ? 'checked' : ''}> ${esc(c.name)}
       <span class="muted small">${daysText(c)} ${c.start}–${c.end}</span></label>`).join('') : '<span class="muted small">먼저 [반별 시간표]에서 반을 만들어 주세요</span>';
@@ -1257,7 +1276,7 @@ sForm.onsubmit = e => {
   e.preventDefault();
   const data = { name: sForm.name.value.trim(), grade: sForm.grade.value, school: sForm.school.value.trim(), phone: sForm.phone.value.trim(),
     classIds: checkedClasses(), fee: +sForm.fee.value || 0, payDay: Math.min(31, Math.max(1, +sForm.payDay.value || 1)),
-    status: sForm.status.value, joined: sForm.joined.value, note: sForm.note.value.trim(), memo: sForm.memo.value.trim() };
+    status: sForm.status.value, joined: sForm.joined.value, payer: sForm.payer.value.trim(), note: sForm.note.value.trim(), memo: sForm.memo.value.trim() };
   data.left = data.status === '퇴원' ? (sForm.left.value || today()) : ''; // 퇴원일은 재원생 수 그래프에 쓰임
   if (!data.name) return;
   if (editingS) Object.assign(db.students.find(x => x.id === editingS), data);
@@ -1983,6 +2002,72 @@ function download(name, text, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
 }
+
+// ================= 계좌 입금 맞춰보기 =================
+// 은행 입금 내역 한 줄 → 날짜 · 입금자 · 금액 뽑기 (은행마다 모양이 달라서 넉넉하게 찾음)
+const BANK_STOP = ['입금', '이체', '출금', '잔액', '타행', '당행', '모바일', '인터넷', '뱅킹', '카카오', '토스', '계좌', '거래', '내역', '오픈', '펌뱅킹', '자동', '스마트', '신한', '국민', '우리', '하나', '농협', '기업', '새마을', '우체국', '은행'];
+function parseBank(text) {
+  return text.split(/\n+/).map(l => l.trim()).filter(Boolean).map(line => {
+    let rest = line, date = today();
+    const full = rest.match(/(20\d{2})[.\-/년 ]\s*(\d{1,2})[.\-/월 ]\s*(\d{1,2})/), short = rest.match(/(?:^|\s)(\d{1,2})[.\-/](\d{1,2})(?!\d)/);
+    if (full) { date = `${full[1]}-${pad(+full[2])}-${pad(+full[3])}`; rest = rest.replace(full[0], ' '); }
+    else if (short && +short[1] <= 12 && +short[2] <= 31) { date = `${today().slice(0, 4)}-${pad(+short[1])}-${pad(+short[2])}`; rest = rest.replace(short[0], ' '); }
+    rest = rest.replace(/\d{1,2}:\d{2}(:\d{2})?/g, ' '); // 시간(14:32)은 빼기
+    // 금액: 첫 번째 큰 숫자 (뒤에 오는 건 보통 잔액)
+    const amts = [...rest.matchAll(/(\d{1,3}(?:,\d{3})+|\d{4,})/g)].map(m => +m[1].replace(/,/g, '')).filter(n => n >= 1000 && n < 1e8);
+    const words = (rest.match(/[가-힣]{2,10}/g) || []).filter(w => !BANK_STOP.some(s => w.includes(s)));
+    return { line, date, amount: amts[0] || 0, payer: words[0] || '' };
+  }).filter(r => r.amount);
+}
+// 안 낸 학생 중에서 이름(입금자명 또는 학생 이름)과 금액으로 찾기
+function matchBank(rows, m) {
+  const cand = billable(m).filter(s => !payOf(s.id, m)?.paid), used = new Set();
+  const nameHit = (s, p) => p && ((s.payer || '').split(',').map(x => x.trim()).filter(Boolean).some(x => p.includes(x) || x.includes(p)) || p.includes(s.name));
+  return rows.map(r => {
+    const free = cand.filter(s => !used.has(s.id));
+    const byName = free.filter(s => nameHit(s, r.payer)), byAmt = free.filter(s => s.fee === r.amount);
+    const s = byName.find(x => x.fee === r.amount) || (byName.length === 1 ? byName[0] : null) || (byAmt.length === 1 ? byAmt[0] : null);
+    const how = !s ? '' : byName.includes(s) && s.fee === r.amount ? 'both' : byName.includes(s) ? 'name' : 'amount';
+    if (s) used.add(s.id);
+    return { ...r, sid: s?.id || '', how };
+  });
+}
+let bankRows = [];
+$('bankBtn').onclick = () => { $('bankMonth').value = $('month').value || thisMonth(); $('bankTable').innerHTML = ''; $('bankInfo').textContent = ''; $('dlgBank').showModal(); $('bankText').focus(); };
+$('bankRun').onclick = () => {
+  const m = $('bankMonth').value; bankRows = matchBank(parseBank($('bankText').value), m);
+  if (!bankRows.length) { $('bankTable').innerHTML = '<tr><td class="empty">금액이 있는 줄을 못 찾았어요. 입금 내역을 그대로 붙여넣어 주세요</td></tr>'; return; }
+  const opts = billable(m).map(s => `<option value="${s.id}">${esc(s.name)} (${won(s.fee)}${payOf(s.id, m)?.paid ? ' · 이미 냄' : ''})</option>`).join('');
+  const HOW = { both: ['paid', '이름+금액 같음'], name: ['soon', '이름만 같음 (금액 확인!)'], amount: ['soon', '금액만 같음 (누군지 확인!)'], '': ['wait', '못 찾음'] };
+  $('bankTable').innerHTML = '<tr><th>처리</th><th>입금 내역</th><th>누구 원비?</th><th>맞춘 근거</th><th>입금자명 기억</th></tr>' + bankRows.map((r, i) =>
+    `<tr><td><input type="checkbox" data-bk="${i}" ${r.how === 'both' ? 'checked' : ''} style="width:auto"></td>
+      <td><b>${esc(r.payer || '(이름 없음)')}</b> ${won(r.amount)} <span class="muted small">${md(r.date)}</span></td>
+      <td><select data-bs="${i}" style="width:auto"><option value="">— 해당 없음 —</option>${opts}</select></td>
+      <td><span class="tag ${HOW[r.how][0]}">${HOW[r.how][1]}</span></td>
+      <td><input type="checkbox" data-br="${i}" style="width:auto" title="다음부터 이 이름으로 바로 찾기"></td></tr>`).join('');
+  bankRows.forEach((r, i) => { const sel = document.querySelector(`[data-bs="${i}"]`); sel.value = r.sid; });
+  const syncRemember = i => { const r = bankRows[i], s = db.students.find(x => x.id === r.sid), cb = document.querySelector(`[data-br="${i}"]`);
+    cb.checked = !!(s && r.payer && r.payer !== s.name && !(s.payer || '').includes(r.payer)); cb.disabled = !s || !r.payer; };
+  bankRows.forEach((r, i) => syncRemember(i));
+  document.querySelectorAll('[data-bs]').forEach(sel => sel.onchange = () => { const i = +sel.dataset.bs; bankRows[i].sid = sel.value;
+    document.querySelector(`[data-bk="${i}"]`).checked = !!sel.value; syncRemember(i); });
+  const n = bankRows.filter(r => r.how === 'both').length;
+  $('bankInfo').textContent = `${bankRows.length}건 중 ${n}건은 확실해서 미리 체크했어요. 나머지는 직접 확인하고 골라 주세요.`;
+};
+$('bankApply').onclick = () => {
+  const m = $('bankMonth').value, picked = bankRows.map((r, i) => ({ r, i })).filter(({ i }) => document.querySelector(`[data-bk="${i}"]`)?.checked && bankRows[i].sid);
+  if (!picked.length) { alert('납부 처리할 줄을 체크하고 학생을 골라 주세요'); return; }
+  const dup = picked.map(x => x.r.sid).filter((id, k, a) => a.indexOf(id) !== k);
+  if (dup.length) { alert('한 학생을 두 번 골랐어요. 확인해 주세요'); return; }
+  const names = [];
+  picked.forEach(({ r, i }) => {
+    const s = db.students.find(x => x.id === r.sid); names.push(s.name);
+    (db.pays[s.id] = db.pays[s.id] || {})[m] = { paid: true, date: r.date, method: '계좌이체', payer: r.payer };
+    if (document.querySelector(`[data-br="${i}"]`)?.checked && r.payer) s.payer = s.payer ? `${s.payer}, ${r.payer}` : r.payer;
+  });
+  save(); $('dlgBank').close(); render();
+  alert(`${names.length}명 원비를 계좌이체로 납부 처리했어요: ${names.join(', ')}`);
+};
 
 // ================= 문제집비 =================
 $('bq').oninput = $('bPaid').oninput = () => renderBooks();

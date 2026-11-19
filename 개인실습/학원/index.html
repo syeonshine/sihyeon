@@ -281,8 +281,10 @@
     <div class="card">
       <div class="toolbar">
         <input class="grow" id="q" placeholder="이름·학교·전화번호로 찾기">
+        <select id="fSchool"><option value="">전체 학교</option></select>
         <select id="fClass"><option value="">전체 반</option></select>
         <select id="fStatus"><option value="재원">재원</option><option value="">전체 상태</option><option value="휴원">휴원</option><option value="퇴원">퇴원</option></select>
+        <select id="fSort" aria-label="정렬"><option value="name">이름 가나다순</option><option value="gradeAsc">학년 오름차순 (초→고)</option><option value="gradeDesc">학년 내림차순 (고→초)</option></select>
         <button class="btn" id="promoBtn">🎓 새 학년 올리기</button>
         <button class="btn primary" id="addStudent">+ 원생 등록</button>
       </div>
@@ -1092,9 +1094,16 @@ function renderStudents() {
   const sel = $('fClass'), cur = sel.value;
   sel.innerHTML = '<option value="">전체 반</option>' + db.classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
   sel.value = db.classes.some(c => c.id === cur) ? cur : '';
-  const q = $('q').value.trim(), fc = sel.value, st = $('fStatus').value;
-  const list = db.students.filter(s => (!st || s.status === st) && (!fc || (s.classIds || []).includes(fc)) &&
-    (!q || [s.name, s.school, s.phone].some(v => (v || '').includes(q))));
+  // 학교 목록 (있는 학교만, 가나다순)
+  const ssel = $('fSchool'), scur = ssel.value, schools = [...new Set(db.students.map(s => s.school).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+  ssel.innerHTML = '<option value="">전체 학교</option>' + schools.map(n => `<option>${esc(n)}</option>`).join('');
+  ssel.value = schools.includes(scur) ? scur : '';
+  const q = $('q').value.trim(), fc = sel.value, st = $('fStatus').value, fs = ssel.value, sort = $('fSort').value;
+  const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
+  const gi = s => GRADES.indexOf(s.grade); // 초4 < … < 고3
+  const list = db.students.filter(s => (!st || s.status === st) && (!fc || (s.classIds || []).includes(fc)) && (!fs || s.school === fs) &&
+    (!q || [s.name, s.school, s.phone].some(v => (v || '').includes(q))))
+    .sort(sort === 'gradeAsc' ? (a, b) => gi(a) - gi(b) || byName(a, b) : sort === 'gradeDesc' ? (a, b) => gi(b) - gi(a) || byName(a, b) : byName);
   $('studentTable').innerHTML = list.length
     ? '<tr><th>이름</th><th>학년</th><th>학교</th><th>과목</th><th>등원 시간</th><th>다음 시험</th><th class="right">월 원비</th><th>납부일</th><th>상태</th><th>✍️ 원장 한줄평</th></tr>' +
       list.map(s => `<tr class="click" data-id="${s.id}"><td><b>${esc(s.name)}</b></td><td>${s.grade}</td><td>${esc(s.school)}</td>
@@ -1105,7 +1114,7 @@ function renderStudents() {
     : '<tr><td class="empty">조건에 맞는 원생이 없어요</td></tr>';
   document.querySelectorAll('#studentTable tr.click').forEach(tr => tr.onclick = () => openProfile(tr.dataset.id));
 }
-['q', 'fClass', 'fStatus'].forEach(id => $(id).oninput = renderStudents);
+['q', 'fSchool', 'fClass', 'fStatus', 'fSort'].forEach(id => $(id).oninput = renderStudents);
 
 // ================= 이번 달 결산 한 장 =================
 // 이미 입력된 데이터(원비·운영비·학생·성적·보충)를 그 달 기준으로 모아서 한 장으로

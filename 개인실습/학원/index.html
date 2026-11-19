@@ -1274,12 +1274,32 @@ $('sDel').onclick = () => {
 
 // ================= 반별 시간표 =================
 // 수학 시간표 / 과학 시간표를 따로 그림
+// 수학 시간표 선생님 필터: 체크한 선생님 반만 보여줌 (원장만 / 강사만 / 둘 다). 이 기기에서 기억
+let ttHidden = (() => { try { return JSON.parse(localStorage.getItem('academy-tt-hidden')) || []; } catch (e) { return []; } })();
+const tLabel = n => !n ? '담당 없음' : n === '원장' ? '원장' : `${n} 강사`;
 function renderTT() {
   $('ttGrid').innerHTML = ['수학', '과학'].map(sub => {
-    const subClasses = db.classes.filter(c => c.subject === sub);
+    let subClasses = db.classes.filter(c => c.subject === sub);
+    let filter = '';
+    if (sub === '수학' && subClasses.length) {
+      // 수학 반 담당 선생님 목록 (원장 먼저)
+      const names = [...new Set(subClasses.map(c => c.teacher || ''))].sort((a, b) => (b === '원장') - (a === '원장') || a.localeCompare(b));
+      const shown = names.filter(n => !ttHidden.includes(n));
+      filter = `<div class="checks no-print" style="margin:-4px 0 10px">${names.map(n => `<label><input type="checkbox" data-tf="${esc(n)}" ${ttHidden.includes(n) ? '' : 'checked'}>
+        <b>${esc(tLabel(n))}</b> <span class="muted small">${subClasses.filter(c => (c.teacher || '') === n).length}개 반</span></label>`).join('')}</div>`;
+      const label = shown.length === names.length ? '' : ` · ${shown.map(tLabel).join('·') || '선택 없음'}`;
+      subClasses = subClasses.filter(c => shown.includes(c.teacher || ''));
+      return `<h3 class="tt-sub">수학 시간표${esc(label)} <span class="muted small" style="font-weight:400">${subClasses.length}개 반</span></h3>${filter}` +
+        (subClasses.length ? `<div class="tt-wrap">${ttGridHTML(subClasses)}</div>` : '<div class="empty">선생님을 한 명 이상 체크해 주세요</div>');
+    }
     return `<h3 class="tt-sub ${sub === '과학' ? 'sci' : ''}">${sub} 시간표 <span class="muted small" style="font-weight:400">${subClasses.length}개 반</span></h3>` +
       (subClasses.length ? `<div class="tt-wrap">${ttGridHTML(subClasses)}</div>` : `<div class="empty">아직 ${sub} 반이 없어요</div>`);
   }).join('');
+  document.querySelectorAll('[data-tf]').forEach(cb => cb.onchange = () => {
+    const n = cb.dataset.tf; ttHidden = cb.checked ? ttHidden.filter(x => x !== n) : [...ttHidden, n];
+    try { localStorage.setItem('academy-tt-hidden', JSON.stringify(ttHidden)); } catch (e) {}
+    renderTT();
+  });
   document.querySelectorAll('.ttcard').forEach(c => c.onclick = () => openClass(c.dataset.cid));
   renderProgress();
 }
@@ -1293,7 +1313,7 @@ function ttGridHTML(classes) {
       (cs.map(c => {
         const ms = members(c);
         return `<div class="ttcard ${c.subject === '과학' ? 'sci' : ''}" data-cid="${c.id}"><div class="tttime">${c.start}–${c.end}</div>
-          <b>${esc(c.name)}</b><div class="muted small">${esc(c.teacher)}${c.room ? ' · ' + esc(c.room) : ''} · ${ms.length}명</div>
+          <b>${esc(c.name)}</b><div class="muted small"><b style="color:var(--text)">${esc(tLabel(c.teacher))}</b>${c.room ? ' · ' + esc(c.room) : ''} · ${ms.length}명</div>
           ${showNames && ms.length ? `<div class="ttnames">${ms.map(s => esc(s.name)).join(', ')}</div>` : ''}</div>`;
       }).join('') || '<div class="muted small" style="text-align:center">수업 없음</div>') + '</div>';
   }).join('') + '</div>';
@@ -1372,7 +1392,10 @@ $('printTT').onclick = () => { document.body.classList.add('print-tt'); window.p
 $('dadFile').onclick = () => {
   const days = [1, 2, 3, 4, 5, 6].concat(db.classes.some(c => c.days.includes(0)) ? [0] : []);
   const data = days.map(d => ({ d, cs: db.classes.filter(c => c.days.includes(d)).sort((a, b) => a.start.localeCompare(b.start))
-    .map(c => ({ name: c.name, sci: c.subject === '과학', start: c.start, end: c.end, who: [c.teacher, c.room].filter(Boolean).join(' · '), names: members(c).map(s => s.name) })) }));
+    .map(c => ({ name: c.name, sci: c.subject === '과학', start: c.start, end: c.end, t: c.teacher || '', who: [tLabel(c.teacher), c.room].filter(Boolean).join(' · '), names: members(c).map(s => s.name) })) }));
+  // 수학 반 선생님 체크 목록 (사이트와 같은 순서: 원장 먼저)
+  const mathT = [...new Set(db.classes.filter(c => c.subject === '수학').map(c => c.teacher || ''))]
+    .sort((a, b) => (b === '원장') - (a === '원장') || a.localeCompare(b)).map(n => ({ n, l: tLabel(n) }));
   const title = (db.settings.name || '학원') + ' 시간표';
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title><style>
@@ -1385,12 +1408,13 @@ h1{font-size:20px;margin:0}.upd{color:var(--muted);font-size:13px;margin:2px 0 1
 .days button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .subs{display:flex;gap:6px;margin-bottom:8px}.subs button{flex:1;font:inherit;font-weight:700;padding:9px 0;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--muted)}
 .subs button.on.m{border-color:var(--math);color:var(--math)}.subs button.on.s{border-color:var(--sci);color:var(--sci)}
+.tfs{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 8px;font-size:16px;font-weight:700}.tfs label{display:flex;align-items:center;gap:6px}.tfs input{width:22px;height:22px;margin:0}
 main{padding:16px;max-width:560px;margin:0 auto}
 .c{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--math);border-radius:12px;padding:14px;margin-bottom:12px}
 .c.sci{border-left-color:var(--sci)}.t{font-size:22px;font-weight:800}.t small{font-size:15px;color:var(--muted);font-weight:500}
 .n{font-weight:700;margin-top:4px}.w{color:var(--muted);font-size:14px}.s{margin-top:8px;line-height:1.6;font-size:15px}
 .e{color:var(--muted);text-align:center;padding:40px 0}
-</style></head><body><header><h1>${esc(title)}</h1><p class="upd">${md(today())} 기준 · 보기 전용</p><div class="subs" id="subs"></div><div class="days" id="days"></div></header>
+</style></head><body><header><h1>${esc(title)}</h1><p class="upd">${md(today())} 기준 · 보기 전용</p><div class="subs" id="subs"></div><div class="tfs" id="tfs"></div><div class="days" id="days"></div></header>
 <main id="list"></main>
 <script>
 var D=${JSON.stringify(data).replace(/</g, '\\u003c')};
@@ -1398,13 +1422,22 @@ var N=['일','월','화','수','목','금','토'];
 function e(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 var cur=new Date().getDay(); if(!D.some(function(x){return x.d===cur})) cur=D[0].d;
 var S='수학';
+var TS=${JSON.stringify(mathT).replace(/</g, '\\u003c')};
+var H=[]; try{H=JSON.parse(localStorage.getItem('dad-tt-hidden'))||[]}catch(x){}
 function draw(){
   document.getElementById('subs').innerHTML=['수학','과학'].map(function(s){return '<button class="'+(s===S?'on ':'')+(s==='과학'?'s':'m')+'" data-s="'+s+'">'+s+' 시간표</button>'}).join('');
   document.querySelectorAll('#subs button').forEach(function(b){b.onclick=function(){S=b.dataset.s;draw()}});
+  // 수학일 때만 선생님 체크 (원장만 / 강사만 / 둘 다)
+  var tf=document.getElementById('tfs');
+  tf.style.display=S==='수학'&&TS.length>1?'flex':'none';
+  tf.innerHTML=TS.map(function(t,i){return '<label><input type="checkbox" data-i="'+i+'"'+(H.indexOf(t.n)<0?' checked':'')+'>'+e(t.l)+'</label>'}).join('');
+  tf.querySelectorAll('input').forEach(function(cb){cb.onchange=function(){var n=TS[+cb.dataset.i].n;
+    H=cb.checked?H.filter(function(x){return x!==n}):H.concat([n]); try{localStorage.setItem('dad-tt-hidden',JSON.stringify(H))}catch(x){} draw()}});
   document.getElementById('days').innerHTML=D.map(function(x){return '<button class="'+(x.d===cur?'on':'')+'" data-d="'+x.d+'">'+N[x.d]+(x.d===new Date().getDay()?'<br><small>오늘</small>':'')+'</button>'}).join('');
   document.querySelectorAll('#days button').forEach(function(b){b.onclick=function(){cur=+b.dataset.d;draw()}});
   var day=D.filter(function(x){return x.d===cur})[0];
-  var cs=day.cs.filter(function(c){return c.sci===(S==='과학')});
+  var cs=day.cs.filter(function(c){return c.sci===(S==='과학')&&(S!=='수학'||H.indexOf(c.t)<0)});
+  if(S==='수학'&&TS.length>1&&TS.every(function(t){return H.indexOf(t.n)>=0})){document.getElementById('list').innerHTML='<div class="e">선생님을 한 명 이상 체크해 주세요</div>';return}
   document.getElementById('list').innerHTML=cs.length?cs.map(function(c){
     return '<div class="c'+(c.sci?' sci':'')+'"><div class="t">'+c.start+' <small>~ '+c.end+'</small></div><div class="n">'+e(c.name)+'</div>'
       +(c.who?'<div class="w">'+e(c.who)+'</div>':'')+'<div class="s">'+(c.names.length?e(c.names.join(', '))+' ('+c.names.length+'명)':'학생 없음')+'</div></div>'}).join('')

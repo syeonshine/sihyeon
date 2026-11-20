@@ -154,7 +154,8 @@
     padding: 8px; margin-bottom: 8px; cursor: pointer; font-size: 14px; }
   .ttcard.sci { border-left-color: var(--sci); }
   .ttcard .tttime { font-size: 12px; color: var(--muted); }
-  .ttcard .ttnames { font-size: 12px; margin-top: 6px; color: var(--text); line-height: 1.5; }
+  .ttcard .ttnames { font-size: 13px; margin-top: 6px; color: var(--text); line-height: 1.6; }
+  .ttname { cursor: pointer; white-space: nowrap; } .ttname:hover { text-decoration: underline; }
 
   /* 문자 */
   .msg { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
@@ -300,7 +301,7 @@
   <section id="timetable">
     <div class="card">
       <h2>
-        <span>반별 시간표</span>
+        <span>수업 시간표</span>
         <span class="no-print" style="display:flex;gap:8px;align-items:center;font-weight:400">
           <label class="small" style="display:none"><input type="checkbox" id="showNames" style="width:auto" checked> 학생 이름 보기</label>
           <button class="btn sm" id="dadFile">📱 아빠 폰용 파일</button>
@@ -309,7 +310,7 @@
         </span>
       </h2>
       <div id="ttGrid"></div>
-      <p class="muted small no-print">1:1 수업이라 카드 하나가 학생 한 명 수업이에요. 카드를 누르면 시간·요일·선생님을 고칠 수 있어요.</p>
+      <p class="muted small no-print">같은 시간·같은 강의실 학생은 한 칸으로 묶여요. 학생 이름을 누르면 그 학생 수업 시간을 고칠 수 있어요.</p>
     </div>
   </section>
 
@@ -785,18 +786,18 @@ function sampleData() {
     phone: fakePhone(i), fee: 0,
   }));
   // 1:1 수업: [학생 번호, 과목, 요일, 시작, 끝, 선생님, 강의실] (선생님 시간이 안 겹치게)
-  const L = [
+  const L = [ // 같은 시간·같은 강의실에 여러 명 (1:1이지만 한 방에서 같이)
     [1, '수학', [1, 3], '16:00', '17:30', '이수진', '3강의실'],
     [2, '수학', [3], '19:00', '20:30', '이수진', '3강의실'], [2, '수학', [5], '16:00', '17:30', '이수진', '3강의실'], [2, '과학', [2], '16:30', '17:30', '박지훈', '2강의실'],
     [3, '수학', [1, 3], '18:30', '20:00', '원장', '1강의실'], [3, '과학', [4], '16:30', '17:30', '박지훈', '2강의실'],
     [4, '수학', [2, 4], '19:00', '20:30', '원장', '1강의실'],
     [5, '과학', [6], '13:00', '14:30', '박지훈', '2강의실'],
-    [6, '수학', [1, 3], '17:30', '19:00', '이수진', '3강의실'],
-    [7, '수학', [2, 4], '15:00', '16:00', '원장', '1강의실'],
-    [8, '수학', [2, 4], '20:30', '22:00', '원장', '1강의실'], [8, '과학', [6], '14:30', '16:00', '박지훈', '2강의실'],
-    [9, '과학', [2], '17:30', '18:30', '박지훈', '2강의실'],
-    [10, '수학', [1, 3], '20:00', '21:30', '원장', '1강의실'],
-    [12, '수학', [2, 4], '16:00', '17:00', '원장', '1강의실'],
+    [6, '수학', [1, 3], '16:00', '17:30', '이수진', '3강의실'],
+    [7, '수학', [2, 4], '15:00', '16:30', '원장', '1강의실'],
+    [8, '수학', [2, 4], '19:00', '20:30', '원장', '1강의실'], [8, '과학', [6], '13:00', '14:30', '박지훈', '2강의실'],
+    [9, '과학', [2], '16:30', '17:30', '박지훈', '2강의실'],
+    [10, '수학', [1, 3], '18:30', '20:00', '원장', '1강의실'],
+    [12, '수학', [2, 4], '15:00', '16:30', '원장', '1강의실'],
   ];
   const classes = [], cnt = {};
   L.forEach(([n, subject, days, start, end, teacher, room]) => {
@@ -825,7 +826,7 @@ function sampleData() {
   give(s => ['중1', '중2'].includes(s.grade) && s.classIds.some(id => id.includes('m')), '중등 수학 유형서', 16000, 3, [0]);
   give(s => s.grade[0] === '고' && s.classIds.some(id => id.includes('m')), '고등 수학(상) 기출 문제집', 18000, 6, [0]);
   give(s => s.grade[0] === '중' && s.classIds.some(id => id.includes('s')), '중등 과학 개념 문제집', 14000, 10, [0, 1]);
-  return { students, classes, pays, books, exams: sampleExams(), ...sampleCosts(), teachers: sampleTeachers(), ...sampleSchedule(), settings: { name: ACADEMY } };
+  return { sampleVer: 2, students, classes, pays, books, exams: sampleExams(), ...sampleCosts(), teachers: sampleTeachers(), ...sampleSchedule(), settings: { name: ACADEMY } };
 }
 // 연습용 강사 2명 (이름·월급 모두 가짜)
 function sampleTeachers() {
@@ -902,10 +903,9 @@ function load() {
 // 빠진 칸 채우기 + 예전 임시 이름(○○학원)은 진짜 학원 이름으로 바꾸기
 function fixData() {
   // 1:1 수업 구조로 바뀜: 예전 '반' 데이터가 있으면 연습 데이터는 새로 만들고, 진짜 데이터는 학생마다 나눔
-  if ((db.classes || []).some(c => !c.sid)) {
-    if (!(db.settings && db.settings.real)) { const nm = db.settings && db.settings.name; db = sampleData(); db.settings.name = nm || ACADEMY; }
-    else { db.changes = db.changes || []; toOneOnOne(); }
-  }
+  const isReal = db.settings && db.settings.real;
+  if (!isReal && db.sampleVer !== 2) { const nm = db.settings && db.settings.name; db = sampleData(); db.settings.name = nm || ACADEMY; } // 연습 데이터는 최신 예시로
+  else if (isReal && (db.classes || []).some(c => !c.sid)) { db.changes = db.changes || []; toOneOnOne(); } // 진짜 데이터는 지우지 않고 학생마다 나누기
   db.books = db.books || []; db.pays = db.pays || {}; db.settings = db.settings || {};
   if (db.settings.real) { // 진짜 데이터 모드: 연습 데이터는 절대 안 채우고, 새 기능 때문에 빠진 칸만 빈 값으로 만들기
     for (const k of ['students', 'classes', 'teachers', 'exams', 'tests', 'progress', 'makeups', 'changes', 'fixedCosts', 'expenses']) if (!Array.isArray(db[k])) db[k] = [];
@@ -959,6 +959,15 @@ const classOf = id => db.classes.find(c => c.id === id);
 const classesOf = s => (s.classIds || []).map(classOf).filter(Boolean).sort((a, b) => a.start.localeCompare(b.start));
 const members = c => db.students.filter(s => s.status === '재원' && (s.classIds || []).includes(c.id));
 // 1:1 수업은 그 학생이 재원 중일 때만 시간표·오늘 등원에 보여줌 (휴원·퇴원이면 숨김)
+// 같은 시간·같은 강의실 수업은 한 칸으로 묶어서 보여줌 (1:1 수업이어도 한 방에 같이 있으니까). 강의실이 비어 있으면 선생님 기준
+function groupLessons(list) {
+  const map = new Map();
+  list.forEach(c => { const k = `${c.start}|${c.end}|${c.room ? 'r:' + c.room : 't:' + (c.teacher || '')}`; if (!map.has(k)) map.set(k, []); map.get(k).push(c); });
+  return [...map.values()].map(g => g.sort((a, b) => (stOf(a)?.name || a.name).localeCompare(stOf(b)?.name || b.name, 'ko')))
+    .sort((a, b) => a[0].start.localeCompare(b[0].start) || (a[0].room || '').localeCompare(b[0].room || ''));
+}
+const stOf = c => c.sid ? db.students.find(x => x.id === c.sid) : null;
+const teachersOf = g => [...new Set(g.map(c => tLabel(c.teacher)))].join('·');
 const lessonActive = c => !c.sid || db.students.find(s => s.id === c.sid)?.status === '재원';
 // 예전 '반'(여러 학생) → 학생마다 1:1 수업으로 나누기. 그 반의 시간표 변경 기록도 학생마다 복사
 function toOneOnOne() {
@@ -1037,12 +1046,16 @@ function renderHome() {
   const cls = db.classes.filter(c => c.days.includes(dow)).sort((a, b) => a.start.localeCompare(b.start));
   // 오늘 수업 + 오늘 보충수업을 시간순으로, 오늘 휴강·시간 변경은 표시
   const t0 = today(), chToday = db.changes.filter(x => x.date === t0 && x.type !== '영구 변경');
-  const rowsT = cls.filter(lessonActive).map(c => {
-    const ms = members(c), chs = chToday.filter(x => x.cid === c.id), off = chs.some(x => x.type === '휴강'), st = c.sid && db.students.find(x => x.id === c.sid);
-    return { time: c.start, html: `<div class="row"${off ? ' style="opacity:.55"' : ''}><div class="time"${off ? ' style="text-decoration:line-through"' : ''}>${c.start}</div><div>${st ? `<b>${esc(st.name)}</b> <span class="muted small">${st.grade}</span>` : `<b>${esc(c.name)}</b>`} <span class="tag ${c.subject === '과학' ? 'sci' : 'math'}">${c.subject}</span>
-      ${chs.map(x => `<span class="tag ${chCls(x.type)}">${esc(x.type)}${x.detail ? ': ' + esc(x.detail) : ''}</span>`).join('')}
-      <span class="muted small">${c.end}까지 · ${esc(tLabel(c.teacher))}${c.room ? ' · ' + esc(c.room) : ''}</span>
-      ${st ? '' : `<div class="names">${ms.length ? ms.map(s => esc(s.name)).join(', ') : '<span class="muted">학생 없음</span>'} <span class="muted small">(${ms.length}명)</span></div>`}</div></div>` };
+  const rowsT = groupLessons(cls.filter(lessonActive)).map(g => {
+    const g0 = g[0], subs = [...new Set(g.map(c => c.subject))], teachers = teachersOf(g);
+    const allOff = g.every(c => chToday.some(x => x.cid === c.id && x.type === '휴강'));
+    const names = g.map(c => { const st = stOf(c), chs = chToday.filter(x => x.cid === c.id), off = chs.some(x => x.type === '휴강');
+      return `<span${off ? ' style="text-decoration:line-through;opacity:.6"' : ''}>${esc(st ? st.name : c.name)}${st ? ` <span class="muted small">${st.grade}${subs.length > 1 ? ' ' + c.subject : ''}</span>` : ''}</span>` +
+        chs.map(x => ` <span class="tag ${chCls(x.type)}">${esc(x.type)}${x.detail ? ': ' + esc(x.detail) : ''}</span>`).join(''); }).join(', ');
+    return { time: g0.start, html: `<div class="row"${allOff ? ' style="opacity:.55"' : ''}><div class="time">${g0.start}</div><div><b>${esc(g0.room || teachers)}</b>
+      ${subs.map(sb => `<span class="tag ${sb === '과학' ? 'sci' : 'math'}">${sb}</span>`).join('')}
+      <span class="muted small">${g0.end}까지${g0.room ? ' · ' + esc(teachers) : ''}</span>
+      <div class="names">${names} <span class="muted small">(${g.length}명)</span></div></div></div>` };
   }).concat(db.makeups.filter(x => x.date === t0).map(x => { const ss = stuList(x.sids);
     return { time: x.start, html: `<div class="row"><div class="time">${x.start}</div><div><b>${esc(x.title)}</b> <span class="tag soon">보충</span>
       <span class="muted small">${x.end}까지 · ${esc(x.teacher)}</span><div class="names">${ss.map(s => esc(s.name)).join(', ')} <span class="muted small">(${ss.length}명)</span></div></div></div>` }; }))
@@ -1611,21 +1624,24 @@ function renderTT() {
     try { localStorage.setItem('academy-tt-hidden', JSON.stringify(ttHidden)); } catch (e) {}
     renderTT();
   });
-  document.querySelectorAll('.ttcard').forEach(c => c.onclick = () => openClass(c.dataset.cid));
+  // 이름을 누르면 그 학생 수업, 한 명짜리 칸은 칸 아무 데나 눌러도 열림
+  document.querySelectorAll('.ttname').forEach(n => n.onclick = e => { e.stopPropagation(); openClass(n.dataset.cid); });
+  document.querySelectorAll('.ttcard[data-cid]').forEach(c => c.onclick = () => openClass(c.dataset.cid));
 }
 function ttGridHTML(classes) {
   const dow = new Date().getDay();
   const days = [1, 2, 3, 4, 5, 6].concat(classes.some(c => c.days.includes(0)) ? [0] : []);
-  const showNames = $('showNames').checked;
   return `<div class="tt" style="--n:${days.length}">` + days.map(d => {
-    const cs = classes.filter(c => c.days.includes(d)).sort((a, b) => a.start.localeCompare(b.start));
+    const groups = groupLessons(classes.filter(c => c.days.includes(d)));
     return `<div class="ttcol ${d === dow ? 'today' : ''}"><div class="ttday">${DAYS[d]}${d === dow ? ' · 오늘' : ''}</div>` +
-      (cs.map(c => {
-        const ms = members(c), st = c.sid && db.students.find(x => x.id === c.sid);
-        return `<div class="ttcard ${c.subject === '과학' ? 'sci' : ''}" data-cid="${c.id}"><div class="tttime">${c.start}–${c.end}</div>
-          ${st ? `<b>${esc(st.name)}</b> <span class="muted small">${st.grade}</span>` : `<b>${esc(c.name)}</b>`}
-          <div class="muted small"><b style="color:var(--text)">${esc(tLabel(c.teacher))}</b>${c.room ? ' · ' + esc(c.room) : ''}${st ? '' : ` · ${ms.length}명`}</div>
-          ${!st && showNames && ms.length ? `<div class="ttnames">${ms.map(s => esc(s.name)).join(', ')}</div>` : ''}</div>`;
+      (groups.map(g => {
+        const g0 = g[0], teachers = teachersOf(g), subs = [...new Set(g.map(c => c.subject))];
+        const names = g.map(c => { const st = stOf(c);
+          return `<span class="ttname" data-cid="${c.id}" title="눌러서 이 학생 수업 고치기">${esc(st ? st.name : c.name)}${st ? ` <span class="muted">${st.grade}</span>` : ''}</span>`; }).join(', ');
+        return `<div class="ttcard ${subs.every(x => x === '과학') ? 'sci' : ''}"${g.length === 1 ? ` data-cid="${g0.id}"` : ''}><div class="tttime">${g0.start}–${g0.end}</div>
+          <b>${esc(g0.room || teachers)}</b> <span class="muted small">${g.length}명</span>
+          <div class="ttnames">${names}</div>
+          ${g0.room ? `<div class="muted small" style="margin-top:4px"><b style="color:var(--text)">${esc(teachers)}</b></div>` : ''}</div>`;
       }).join('') || '<div class="muted small" style="text-align:center">수업 없음</div>') + '</div>';
   }).join('') + '</div>';
 }
@@ -1636,8 +1652,10 @@ $('printTT').onclick = () => { document.body.classList.add('print-tt'); window.p
 // 아빠 폰으로 보낼 시간표 파일: 데이터를 파일 안에 넣어서 인터넷·저장소 없이 혼자 열리게 만듦 (보기 전용)
 $('dadFile').onclick = () => {
   const days = [1, 2, 3, 4, 5, 6].concat(db.classes.some(c => c.days.includes(0)) ? [0] : []);
-  const data = days.map(d => ({ d, cs: db.classes.filter(c => c.days.includes(d) && lessonActive(c)).sort((a, b) => a.start.localeCompare(b.start))
-    .map(c => ({ name: (st => st ? `${st.name} (${st.grade})` : c.name)(c.sid && db.students.find(x => x.id === c.sid)), sci: c.subject === '과학', start: c.start, end: c.end, t: c.teacher || '', who: [tLabel(c.teacher), c.room].filter(Boolean).join(' · '), names: c.sid ? [] : members(c).map(s => s.name) })) }));
+  const data = days.map(d => ({ d, cs: ['수학', '과학'].flatMap(sub => groupLessons(db.classes.filter(c => c.subject === sub && c.days.includes(d) && lessonActive(c))))
+    .sort((a, b) => a[0].start.localeCompare(b[0].start))
+    .map(g => ({ name: g[0].room || teachersOf(g), sci: g[0].subject === '과학', start: g[0].start, end: g[0].end, t: g[0].teacher || '',
+      who: g[0].room ? teachersOf(g) : '', names: g.map(c => { const st = stOf(c); return st ? `${st.name}(${st.grade})` : c.name; }) })) }));
   // 수학 반 선생님 체크 목록 (사이트와 같은 순서: 원장 먼저)
   const mathT = [...new Set(db.classes.filter(c => c.subject === '수학').map(c => c.teacher || ''))]
     .sort((a, b) => (b === '원장') - (a === '원장') || a.localeCompare(b)).map(n => ({ n, l: tLabel(n) }));

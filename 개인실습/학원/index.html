@@ -168,6 +168,13 @@
   .lesson { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
   .lesson select, .lesson input { width: auto; padding: 5px 8px; }
   .lesson .checks { padding: 0; gap: 4px 8px; }
+  .todo-head { margin: 14px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: baseline; }
+  .todo { display: flex; align-items: center; gap: 8px; padding: 6px 0; flex-wrap: wrap; }
+  .todo label { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 180px; cursor: pointer; }
+  .todo input { width: auto; } .todo .tag { margin: 0; }
+  .todo.done .txt { text-decoration: line-through; color: var(--muted); }
+  .todo-add { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .todo-add input { flex: 1; min-width: 180px; width: auto; } .todo-add select { width: auto; }
   .catrow { display: grid; grid-template-columns: 90px 1fr 100px; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 14px; }
   .catrow .track { height: 12px; background: var(--bg); border-radius: 6px; overflow: hidden; }
   .catrow .fill { height: 100%; background: var(--accent); border-radius: 6px; }
@@ -254,6 +261,7 @@
       <h2><span id="alertTitle">🔔 오늘 챙길 것</span><span style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn sm primary" id="reportBtn">📄 이번 달 결산</button><button class="btn sm" id="icsBtn">📅 폰 캘린더에 알림 넣기</button></span></h2>
       <div id="alerts"></div>
+      <div id="todoBox"></div>
     </div>
     <div class="stats" id="homeStats"></div>
     <div class="cols">
@@ -908,7 +916,7 @@ function fixData() {
   else if (isReal && (db.classes || []).some(c => !c.sid)) { db.changes = db.changes || []; toOneOnOne(); } // 진짜 데이터는 지우지 않고 학생마다 나누기
   db.books = db.books || []; db.pays = db.pays || {}; db.settings = db.settings || {};
   if (db.settings.real) { // 진짜 데이터 모드: 연습 데이터는 절대 안 채우고, 새 기능 때문에 빠진 칸만 빈 값으로 만들기
-    for (const k of ['students', 'classes', 'teachers', 'exams', 'tests', 'progress', 'makeups', 'changes', 'fixedCosts', 'expenses']) if (!Array.isArray(db[k])) db[k] = [];
+    for (const k of ['students', 'classes', 'teachers', 'exams', 'tests', 'progress', 'makeups', 'changes', 'fixedCosts', 'expenses', 'todos']) if (!Array.isArray(db[k])) db[k] = [];
     for (const k of ['scores', 'costPaid']) db[k] = db[k] || {};
     db.tests.forEach(te => { te.subjects = ['수학']; });
     return;
@@ -936,7 +944,9 @@ function fixData() {
   }
   if (!Array.isArray(db.tests)) Object.assign(db, sampleScores()); // 연습용 성적
   db.tests.forEach(te => { te.subjects = ['수학']; Object.values(db.scores['a:' + te.id] || {}).forEach(r => delete r['과학']); }); // 과학은 학원 평가 없음
-  if (!Array.isArray(db.progress) || db.progress.some(x => !x.sid)) db.progress = sampleProgress(); // 연습용 개인별 진도 (예전 반별 기록은 교체)
+  if (!Array.isArray(db.progress) || db.progress.some(x => !x.sid)) db.progress = sampleProgress();
+  if (!Array.isArray(db.todos)) db.todos = sampleTodos(); // 연습용 할 일
+  // 연습용 개인별 진도 (예전 반별 기록은 교체)
   if (!db.historySeeded) { seedHistory(); db.historySeeded = true; } // 연습용 지난 몇 달 수입·지출
   if (!db.salarySeeded) { // 연습용: 지난달·이번 달(월급날 지난 것) 월급은 낸 걸로
     const m0 = thisMonth(), m1 = prevMonth(m0), dNow = new Date().getDate();
@@ -968,6 +978,26 @@ function groupLessons(list) {
 }
 const stOf = c => c.sid ? db.students.find(x => x.id === c.sid) : null;
 const teachersOf = g => [...new Set(g.map(c => tLabel(c.teacher)))].join('·');
+// 수업 시간 겹침 찾기: ① 같은 선생님이 같은 시간에 '다른 강의실' 수업 ② 같은 학생 수업끼리 시간이 겹침
+const toMin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + m; };
+const overlapL = (a, b) => a.days.some(d => b.days.includes(d)) && toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end);
+function lessonConflicts(lessons, sid, sname, onlyFirst) {
+  const msgs = [], ids = lessons.map(l => l.id).filter(Boolean);
+  const others = db.classes.filter(c => !ids.includes(c.id) && c.sid !== sid && lessonActive(c));
+  (onlyFirst ? lessons.slice(0, 1) : lessons).forEach(l => {
+    if (!l.teacher) return;
+    others.filter(c => c.teacher === l.teacher && overlapL(l, c) && (c.room || '') !== (l.room || '')).forEach(c => {
+      const st = stOf(c), dd = l.days.filter(d => c.days.includes(d)).map(d => DAYS[d]).join('·');
+      msgs.push(`· ${tLabel(l.teacher)}이(가) ${dd} ${c.start}~${c.end}에 ${c.room || '다른 곳'}에서 ${st ? st.name : c.name} 수업이 있어요`);
+    });
+  });
+  for (let i = 0; i < lessons.length; i++) for (let j = i + 1; j < lessons.length; j++) {
+    if (onlyFirst && i > 0) break;
+    if (overlapL(lessons[i], lessons[j])) msgs.push(`· ${sname} 학생의 ${lessons[i].subject} ${lessons[i].start} 수업과 ${lessons[j].subject} ${lessons[j].start} 수업 시간이 겹쳐요`);
+  }
+  return [...new Set(msgs)];
+}
+const confirmConflicts = msgs => !msgs.length || confirm('⚠️ 수업 시간이 겹치는 것 같아요\n\n' + msgs.join('\n') + '\n\n그래도 저장할까요?');
 const lessonActive = c => !c.sid || db.students.find(s => s.id === c.sid)?.status === '재원';
 // 예전 '반'(여러 학생) → 학생마다 1:1 수업으로 나누기. 그 반의 시간표 변경 기록도 학생마다 복사
 function toOneOnOne() {
@@ -1025,7 +1055,7 @@ document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.close
 
 // ================= 한눈에 보기 =================
 function renderHome() {
-  renderAlerts();
+  renderAlerts(); renderTodos();
   const m = thisMonth(), list = billable(m);
   const paid = list.filter(s => payOf(s.id, m)?.paid);
   const total = list.reduce((a, s) => a + s.fee, 0), got = paid.reduce((a, s) => a + s.fee, 0);
@@ -1089,6 +1119,57 @@ function renderHome() {
     : '<tr><td class="empty">미납 문제집비가 없어요 🎉</td></tr>';
   bindMsgButtons('#home');
 }
+// ================= 오늘 할 일 (복사하기·문제 만들기 같은 일) =================
+function sampleTodos() {
+  const t = today(), dow = new Date().getDay(), dom = new Date().getDate();
+  return [
+    { id: uid('d'), text: '수학 월말평가 시험지 복사하기 (중등 15장)', who: '원장', date: t, repeat: '', done: false },
+    { id: uid('d'), text: '중2 일차함수 보충 문제 만들기', who: '이수진', date: t, repeat: '', done: true, doneAt: t },
+    { id: uid('d'), text: '과학 실험 준비물 확인', who: '박지훈', repeat: 'week', dow, doneDates: [] },
+    { id: uid('d'), text: '프린터 토너·A4 용지 남은 양 확인', who: '', repeat: 'month', dom, doneDates: [] },
+    { id: uid('d'), text: '새봄중 기말 대비 기출 문제 뽑기', who: '원장', date: addDays(t, -1), repeat: '', done: false },
+  ];
+}
+// 오늘 보여줄 할 일: 한 번 하는 일은 그날부터 끝낼 때까지(밀리면 계속 보임), 매주·매월 일은 그 요일·날짜에
+const todoShow = (x, t) => x.repeat === 'week' ? x.dow === wdNum(t) : x.repeat === 'month' ? x.dom === +t.slice(8) : (x.date <= t && (!x.done || x.doneAt === t));
+const todoDone = (x, t) => x.repeat ? (x.doneDates || []).includes(t) : !!x.done;
+function renderTodos() {
+  const t = today(), list = db.todos.filter(x => todoShow(x, t)).sort((a, b) => todoDone(a, t) - todoDone(b, t));
+  const left = list.filter(x => !todoDone(x, t)).length, who = ['원장', ...db.teachers.map(x => x.name)];
+  $('todoBox').innerHTML = `<div class="todo-head"><b>✅ 오늘 할 일</b> <span class="muted small">${list.length ? (left ? `${left}개 남음` : '다 했어요 🎉') : ''}</span></div>` +
+    (list.length ? list.map(x => { const done = todoDone(x, t), late = !x.repeat && !done && x.date < t;
+      return `<div class="todo${done ? ' done' : ''}"><label><input type="checkbox" data-td="${x.id}" ${done ? 'checked' : ''}> <span class="txt">${esc(x.text)}</span></label>
+        ${x.who ? `<span class="tag wait">${esc(tLabel(x.who))}</span>` : ''}${x.repeat === 'week' ? `<span class="tag math">매주 ${DAYS[x.dow]}요일</span>` : x.repeat === 'month' ? `<span class="tag math">매월 ${x.dom}일</span>` : ''}
+        ${late ? `<span class="tag late">${md(x.date)}부터 밀림</span>` : ''}
+        <button type="button" class="btn sm" data-tdel="${x.id}" aria-label="할 일 지우기">✕</button></div>`; }).join('')
+      : '<div class="muted small" style="padding:6px 0">오늘 할 일이 없어요. 아래에 적어 보세요</div>') +
+    `<form id="todoForm" class="todo-add"><input id="todoText" placeholder="할 일 적기 (예: 수학 학습지 복사하기, 문제 만들기)" autocomplete="off" required>
+      <select id="todoWho" aria-label="누가"><option value="">누구나</option>${who.map(n => `<option value="${esc(n)}">${esc(tLabel(n))}</option>`).join('')}</select>
+      <select id="todoWhen" aria-label="언제"><option value="today">오늘</option><option value="tomorrow">내일</option>
+        <option value="week">매주 ${DAYS[wdNum(t)]}요일</option><option value="month">매월 ${+t.slice(8)}일</option></select>
+      <button class="btn sm primary">추가</button></form>`;
+  document.querySelectorAll('[data-td]').forEach(cb => cb.onchange = () => {
+    const x = db.todos.find(y => y.id === cb.dataset.td);
+    if (x.repeat) { x.doneDates = (x.doneDates || []).filter(d => d !== t); if (cb.checked) x.doneDates.push(t); }
+    else { x.done = cb.checked; x.doneAt = cb.checked ? t : ''; }
+    save(); renderTodos();
+  });
+  document.querySelectorAll('[data-tdel]').forEach(b => b.onclick = () => {
+    const x = db.todos.find(y => y.id === b.dataset.tdel);
+    if (x.repeat && !confirm(`'${x.text}'은(는) 반복하는 할 일이에요. 앞으로도 안 나오게 지울까요?`)) return;
+    db.todos = db.todos.filter(y => y !== x); save(); renderTodos();
+  });
+  $('todoForm').onsubmit = e => {
+    e.preventDefault();
+    const text = $('todoText').value.trim(), when = $('todoWhen').value; if (!text) return;
+    const x = { id: uid('d'), text, who: $('todoWho').value };
+    if (when === 'week') Object.assign(x, { repeat: 'week', dow: wdNum(t), doneDates: [] });
+    else if (when === 'month') Object.assign(x, { repeat: 'month', dom: +t.slice(8), doneDates: [] });
+    else Object.assign(x, { repeat: '', date: when === 'tomorrow' ? addDays(t, 1) : t, done: false });
+    db.todos.push(x); save(); renderTodos(); $('todoText').focus();
+  };
+}
+
 // ================= 오늘 챙길 것 (알림판) =================
 function renderAlerts() {
   const t = today(), m = thisMonth(), items = [];
@@ -1568,6 +1649,7 @@ sForm.onsubmit = e => {
   const lessons = readLessons();
   const bad = lessons.find(l => !l.days.length || !l.start || !l.end || l.start >= l.end);
   if (bad) { alert(`${bad.subject} 수업의 요일이나 시간을 확인해 주세요.\n(요일을 하나 이상 고르고, 끝나는 시간이 시작보다 늦어야 해요)`); return; }
+  if (!confirmConflicts(lessonConflicts(lessons, editingS || '', sForm.name.value.trim() || '이'))) return;
   const data = { name: sForm.name.value.trim(), grade: sForm.grade.value, school: sForm.school.value.trim(), phone: sForm.phone.value.trim(),
     fee: +sForm.fee.value || 0, payDay: Math.min(31, Math.max(1, +sForm.payDay.value || 1)),
     status: sForm.status.value, joined: sForm.joined.value, payer: sForm.payer.value.trim(), note: sForm.note.value.trim(), memo: sForm.memo.value.trim() };
@@ -1613,10 +1695,10 @@ function renderTT() {
         <b>${esc(tLabel(n))}</b> <span class="muted small">${subClasses.filter(c => (c.teacher || '') === n).length}개 수업</span></label>`).join('')}</div>`;
       const label = shown.length === names.length ? '' : ` · ${shown.map(tLabel).join('·') || '선택 없음'}`;
       subClasses = subClasses.filter(c => shown.includes(c.teacher || ''));
-      return `<h3 class="tt-sub">수학 시간표${esc(label)} <span class="muted small" style="font-weight:400">${subClasses.length}개 수업</span></h3>${filter}` +
+      return `<h3 class="tt-sub">수학 시간표${esc(label)} <span class="muted small" style="font-weight:400">수업 ${subClasses.length}개 · 학생 ${new Set(subClasses.map(c => c.sid || c.id)).size}명</span></h3>${filter}` +
         (subClasses.length ? `<div class="tt-wrap">${ttGridHTML(subClasses)}</div>` : '<div class="empty">선생님을 한 명 이상 체크해 주세요</div>');
     }
-    return `<h3 class="tt-sub ${sub === '과학' ? 'sci' : ''}">${sub} 시간표 <span class="muted small" style="font-weight:400">${subClasses.length}개 수업</span></h3>` +
+    return `<h3 class="tt-sub ${sub === '과학' ? 'sci' : ''}">${sub} 시간표 <span class="muted small" style="font-weight:400">수업 ${subClasses.length}개 · 학생 ${new Set(subClasses.map(c => c.sid || c.id)).size}명</span></h3>` +
       (subClasses.length ? `<div class="tt-wrap">${ttGridHTML(subClasses)}</div>` : `<div class="empty">아직 ${sub} 수업이 없어요</div>`);
   }).join('');
   document.querySelectorAll('[data-tf]').forEach(cb => cb.onchange = () => {
@@ -1639,7 +1721,7 @@ function ttGridHTML(classes) {
         const names = g.map(c => { const st = stOf(c);
           return `<span class="ttname" data-cid="${c.id}" title="눌러서 이 학생 수업 고치기">${esc(st ? st.name : c.name)}${st ? ` <span class="muted">${st.grade}</span>` : ''}</span>`; }).join(', ');
         return `<div class="ttcard ${subs.every(x => x === '과학') ? 'sci' : ''}"${g.length === 1 ? ` data-cid="${g0.id}"` : ''}><div class="tttime">${g0.start}–${g0.end}</div>
-          <b>${esc(g0.room || teachers)}</b> <span class="muted small">${g.length}명</span>
+          <b>${esc(g0.room || teachers)}</b> <span class="tag ${g.length > 1 ? 'math' : 'wait'}">👥 ${g.length}명</span>
           <div class="ttnames">${names}</div>
           ${g0.room ? `<div class="muted small" style="margin-top:4px"><b style="color:var(--text)">${esc(teachers)}</b></div>` : ''}</div>`;
       }).join('') || '<div class="muted small" style="text-align:center">수업 없음</div>') + '</div>';
@@ -1734,6 +1816,7 @@ cForm.onsubmit = e => {
   const s = db.students.find(x => x.id === cForm.sid.value); if (!s) { alert('학생을 골라 주세요'); return; }
   const data = { sid: s.id, name: `${s.name} ${cForm.subject.value}`, subject: cForm.subject.value, days, start: cForm.start.value, end: cForm.end.value,
     teacher: cForm.teacher.value.trim(), room: cForm.room.value.trim() };
+  if (!confirmConflicts(lessonConflicts([{ id: editingC, ...data }, ...classesOf(s).filter(c => c.id !== editingC)], s.id, s.name, true))) return;
   const feeWas = feeFor(s.classIds || [], db.classes);
   if (editingC) { const c = classOf(editingC); logLessonChange(c, data); Object.assign(c, data); }
   else { const nid = uid('c'); db.classes.push({ id: nid, ...data }); s.classIds = [...(s.classIds || []), nid]; }

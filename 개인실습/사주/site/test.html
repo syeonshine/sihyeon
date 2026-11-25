@@ -28,6 +28,7 @@
 <script src="relations.js"></script>
 <script src="today.js"></script>
 <script src="gunghap.js"></script>
+<script src="flow.js"></script>
 <script>
 var E = SajuEngine, R = SajuRelations;
 // 간지 글자 4개(년·월·일·시) → 가짜 명식. 60갑자에 없는 짝(양간+음지)은 fixGz로 맞춤
@@ -79,6 +80,10 @@ var cases = [
   { id:'I3', label:'궁합: 오행 채워 주기 (甲子×4 ↔ 丙午×4)', fn:function(){ var g=G.compare(fake2(['甲子','甲子','甲子','甲子']),fake2(['丙午','丙午','丙午','丙午'])); return g.fill.meGets.join('·')+' / '+g.fill.youGet.join('·'); }, want:'화 / 목·수' },
   { id:'I4', label:'일간 오행 25쌍 → 같음·생·생받음·극·극받음 각 5', fn:function(){ var c={}; for(var a=0;a<5;a++) for(var b=0;b<5;b++){ var k=G.elRelation(a,b).kind; c[k]=(c[k]||0)+1; } return ['same','iGive','iGet','iCtrl','theyCtrl'].map(function(k){return k+c[k];}).join(' '); }, want:'same5 iGive5 iGet5 iCtrl5 theyCtrl5' },
   { id:'J1', label:'자리 뜻 붙이기: "년지 卯 (일지 기준)" / 충(월지·일지) 문장', fn:function(){ var I=SajuInterpret; return I.gungLabel('년지 卯 (일지 기준)')+' / '+I.pairSentence('충','월지·일지'); }, want:'년지 卯(집안·가문) (일지 기준) / 가족·자란 환경 자리와 배우자·가장 가까운 사람 자리는 서로 부딪치며 변화·이동이 생기기 쉬워요.' },
+  { id:'K1', label:'일주 별명 (오방색 + 띠): 戊午 / 甲戌 / 癸亥', fn:function(){ function n(a){return SajuFlow.iljuName(fake(['甲子','甲子',a,'甲子']));} return n('戊午')+' / '+n('甲戌')+' / '+n('癸亥'); }, want:'노란 말 / 푸른 개 / 검은 돼지' },
+  { id:'K2', label:'세운 1912~2100년 vs lunar getYearInGanZhiExact(6월 1일)', fn:function(){ var bad=0; for(var y=1912;y<=2100;y++){ if(SajuFlow.yearGz(y).han!==Solar.fromYmd(y,6,1).getLunar().getYearInGanZhiExact()) bad++; } return '불일치 '+bad; }, want:'불일치 0' },
+  { id:'K3', label:'월운 12달 × 60년 vs lunar getMonthInGanZhiExact(15일)', fn:function(){ var r=E.calculate({year:2000,month:1,day:1,hour:12,minute:0,gender:'M'}), bad=0; for(var i=0;i<60;i++){ var y=1912+Math.floor(Math.random()*187); SajuFlow.wolun(r,y).forEach(function(m){ if(m.gz.han!==Solar.fromYmd(m.solarYear,m.solarMonth,15).getLunar().getMonthInGanZhiExact()) bad++; }); } return '불일치 '+bad; }, want:'불일치 0' },
+  { id:'K4', label:'2000-01-01 12시 남자: 지금(2026-11-25) 대운 · 2027 세운 · 2027년 2월 월운 (포스텔러 만세력과 대조)', fn:function(){ var r=E.calculate({year:2000,month:1,day:1,hour:12,minute:0,gender:'M'}); var cur=SajuFlow.daewoon(r,Date.UTC(2026,10,25)).filter(function(x){return x.current;})[0]; var y=SajuFlow.yearReport(r,2027); return cur.gz.han+' '+cur.sip+' / '+y.gz.han+' '+y.sip+' / '+y.months[0].gz.han+' '+y.months[0].sip; }, want:'甲戌 편관 / 丁未 정인 / 壬寅 편재' },
   { id:'추가-2020입춘', label:'라이브러리 입춘 → 한국 시각', fn:function(){ var r=E.calculate({year:2020,month:2,day:4,hour:18,minute:30,gender:'M'}); return r.jie.prev.name+' '+r.jie.prev.time; }, want:'입춘 2020-02-04 18:03' , partial:true }
 ];
 var rows = document.getElementById('rows'), pass = 0;

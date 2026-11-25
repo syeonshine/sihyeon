@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>만세력 채점표</title>
+<style>
+  :root { --bg:#faf7f2; --fg:#2b2620; --ok:#1f7a4d; --bad:#b3261e; --line:#e2dbcf; --muted:#7a7166; }
+  body { margin:0; padding:24px 16px; background:var(--bg); color:var(--fg); font-family:system-ui,"Malgun Gothic",sans-serif; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  #summary { margin:8px 0 16px; font-weight:700; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  .ok { color:var(--ok); font-weight:700; } .bad { color:var(--bad); font-weight:700; }
+  .muted { color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<h1>만세력 채점표 — 05 테스트 케이스</h1>
+<div class="muted">정답 출처는 ../05-검증용-테스트-케이스.md</div>
+<div id="summary">계산 중…</div>
+<table><thead><tr><th>#</th><th>입력</th><th>정답</th><th>계산 결과</th><th>결과</th></tr></thead><tbody id="rows"></tbody></table>
+
+<script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.7/lunar.js"></script>
+<script src="saju-engine.js"></script>
+<script src="korean-lunar.js"></script>
+<script src="interpret.js"></script>
+<script src="relations.js"></script>
+<script src="today.js"></script>
+<script src="gunghap.js"></script>
+<script>
+var E = SajuEngine, R = SajuRelations;
+// 간지 글자 4개(년·월·일·시) → 가짜 명식. 60갑자에 없는 짝(양간+음지)은 fixGz로 맞춤
+function gzIdx(s) { for (var i = 0; i < 60; i++) if (E.ganzhi(i).han === s) return i; throw new Error('60갑자 아님: ' + s); }
+function fixGz(s) { var st = E.STEMS.indexOf(s[0]), b = E.BRANCHES.indexOf(s[1]); if (st % 2 !== b % 2) st = (st + 1) % 10; return E.STEMS[st] + s[1]; }
+function fake(a) { var k = ['year', 'month', 'day', 'hour'], p = {}; a.forEach(function (s, i) { p[k[i]] = E.ganzhi(gzIdx(s)); }); return { pillars: p }; }
+var G = SajuGunghap;
+function fake2(a) { var r = fake(a), c = [0, 0, 0, 0, 0]; Object.keys(r.pillars).forEach(function (k) { var p = r.pillars[k]; c[E.STEM_EL[p.stem]]++; c[E.BRANCH_EL[p.branch]]++; }); r.elements = E.ELEMENTS.map(function (n, i) { return { name: n, count: c[i] }; }); return r; }
+function names(s) { return s.list.map(function (x) { return x.name; }); }
+function P(r) { return [r.pillars.year, r.pillars.month, r.pillars.day, r.pillars.hour].map(function (p) { return p ? p.han : '-'; }).join(' '); }
+var cases = [
+  { id:'A1', in:{year:1986,month:5,day:29,timeUnknown:true,gender:'M'}, want:'丙寅 癸巳 癸酉', got:function(r){return P(r).split(' ').slice(0,3).join(' ');} },
+  { id:'A2', in:{year:2026,month:11,day:25,hour:12,minute:0,gender:'M'}, want:'丙午 己亥 癸卯', got:function(r){return P(r).split(' ').slice(0,3).join(' ');} },
+  { id:'A3', label:'보정 끔(나무위키 예시 방식)', in:{year:1948,month:8,day:15,hour:12,minute:0,gender:'M',longitudeCorrection:false,dstCorrection:false}, want:'戊子 庚申 壬申 丙午 / 순행 8', got:function(r){return P(r)+' / '+(r.daewoon.forward?'순행':'역행')+' '+r.daewoon.startAge;} },
+  { id:'A3-대운', in:{year:1948,month:8,day:15,hour:12,minute:0,gender:'M',longitudeCorrection:false}, want:'辛酉 壬戌', got:function(r){return r.daewoon.list[0].gz.han+' '+r.daewoon.list[1].gz.han;} },
+  { id:'A4', in:{year:2000,month:1,day:1,hour:0,minute:0,gender:'M'}, want:'己卯 丙子 戊午 壬子 / 역행 8 / 乙亥 甲戌', got:function(r){return P(r)+' / '+(r.daewoon.forward?'순행':'역행')+' '+r.daewoon.startAge+' / '+r.daewoon.list[0].gz.han+' '+r.daewoon.list[1].gz.han;} },
+  { id:'B1', in:{year:2020,month:2,day:4,hour:17,minute:30,gender:'M'}, want:'己亥 丁丑', got:function(r){return P(r).split(' ').slice(0,2).join(' ');} },
+  { id:'B2', in:{year:2020,month:2,day:4,hour:18,minute:30,gender:'M'}, want:'庚子 戊寅', got:function(r){return P(r).split(' ').slice(0,2).join(' ');} },
+  { id:'B3', in:{year:2025,month:2,day:1,hour:12,minute:0,gender:'M'}, want:'甲辰', got:function(r){return r.pillars.year.han;} },
+  { id:'C1', in:{year:1948,month:8,day:15,hour:12,minute:0,gender:'M'}, want:'乙巳', got:function(r){return r.pillars.hour.han;} },
+  { id:'C2', in:{year:1958,month:3,day:1,hour:7,minute:20,gender:'M'}, want:'辰', got:function(r){return r.pillars.hour.han.charAt(1);} },
+  { id:'C3', in:{year:1988,month:7,day:1,hour:8,minute:10,gender:'M'}, want:'卯', got:function(r){return r.pillars.hour.han.charAt(1);} },
+  { id:'C4', in:{year:2026,month:3,day:10,hour:5,minute:10,gender:'M'}, want:'寅', got:function(r){return r.pillars.hour.han.charAt(1);} },
+  { id:'D1-야자시', in:{year:2000,month:1,day:1,hour:0,minute:0,gender:'M',jasi:'same'}, want:'丁巳 壬子', got:function(r){return r.pillars.day.han+' '+r.pillars.hour.han;} },
+  { id:'D1-통자시', in:{year:2000,month:1,day:1,hour:0,minute:0,gender:'M',jasi:'next'}, want:'戊午 壬子', got:function(r){return r.pillars.day.han+' '+r.pillars.hour.han;} },
+  { id:'E1', label:'음력 1997-01-01 (한국 설)', fn:function(){var s=KoreanLunar.lunarToSolar(1997,1,1);return s.year+'-'+s.month+'-'+s.day;}, want:'1997-2-8' },
+  { id:'E2', label:'음력 2028-01-01 (한국 설)', fn:function(){var s=KoreanLunar.lunarToSolar(2028,1,1);return s.year+'-'+s.month+'-'+s.day;}, want:'2028-1-27' },
+  { id:'E3', label:'양력 1958-02-19 → 음력 (천문연 변환기)', fn:function(){var l=KoreanLunar.solarToLunar(1958,2,19);return l.year+'-'+l.month+'-'+l.day;}, want:'1958-1-1' },
+  { id:'E4', label:'2012년 윤달 (한국 윤3월, 중국 윤4월)', fn:function(){return '윤'+KoreanLunar.leapMonthOf(2012);}, want:'윤3' },
+  { id:'E5', label:'2017년 윤달 (한국 윤5월, 중국 윤6월)', fn:function(){return '윤'+KoreanLunar.leapMonthOf(2017);}, want:'윤5' },
+  { id:'E6', label:'음력 2033 윤11월 1일 (천문연 변환기)', fn:function(){var s=KoreanLunar.lunarToSolar(2033,11,1,true);return s.year+'-'+s.month+'-'+s.day;}, want:'2033-12-22' },
+  { id:'E7', label:'2099년 윤달 (한국 윤3월 4/21~, 중국 윤2월)', fn:function(){var s=KoreanLunar.lunarToSolar(2099,3,1,true);return '윤'+KoreanLunar.leapMonthOf(2099)+' '+s.month+'-'+s.day;}, want:'윤3 4-21' },
+  { id:'E8', label:'음력 2061-01-01 (한국 설, 중국은 1/21)', fn:function(){var s=KoreanLunar.lunarToSolar(2061,1,1);return s.year+'-'+s.month+'-'+s.day;}, want:'2061-1-22' },
+  { id:'F1', fn:function(){return E.sipseong(0,6);}, want:'편관', label:'甲 + 庚 십성' },
+  { id:'F2', fn:function(){return E.sipseong(1,2);}, want:'상관', label:'乙 + 丙 십성' },
+  { id:'F3', fn:function(){return E.unseong(9,3);}, want:'장생', label:'癸 일간 卯 12운성' },
+  { id:'F4', fn:function(){return E.HIDDEN[2].map(function(x){return E.STEMS[x[0]]+x[1];}).join('·');}, want:'戊7·丙7·甲16', label:'寅 지장간(월률분야)' },
+  { id:'F5', label:'일주 戊戌 → 괴강? / 일주 壬戌 → 괴강?', fn:function(){ return names(R.sinsal(fake(['甲子','甲子','戊戌','甲子']))).indexOf('괴강')>=0 ? ('예 / '+(names(R.sinsal(fake(['甲子','甲子','壬戌','甲子']))).indexOf('괴강')>=0?'예':'아니오')) : '아니오'; }, want:'예 / 아니오' },
+  { id:'F6', label:'일간 丙 천을귀인 (지지 12개 중)', fn:function(){ var hit=[]; for(var b=0;b<12;b++){ var s=R.sinsal(fake([fixGz('甲'+E.BRANCHES[b]),'甲子','丙子','甲子'])); if(names(s).indexOf('천을귀인')>=0 && s.list.filter(function(x){return x.name==='천을귀인';})[0].where.some(function(w){return w.indexOf('년지')===0;})) hit.push(E.BRANCHES[b]); } return hit.join('·'); }, want:'酉·亥' },
+  { id:'G1', label:'A4 명식(己卯 丙子 戊午 壬子) 합충 — 나무위키 짝 표로 직접 셈', fn:function(){ return R.relations(fake(['己卯','丙子','戊午','壬子'])).map(function(x){return x.type+x.chars;}).join(' '); }, want:'형卯子 파卯午 형卯子 충子午 천간충丙壬 충午子' },
+  { id:'G2', label:'A4 명식 신살 (양인 午, 도화 卯·子, 공망 子丑)', fn:function(){ var s=R.sinsal(fake(['己卯','丙子','戊午','壬子'])); return names(s).join(' ')+' / 공망 '+s.gongmang.branches; }, want:'양인 도화 공망 / 공망 子丑' },
+  { id:'G3', label:'삼합·반합·방합 (申子辰 / 子辰 / 亥子丑)', fn:function(){ function t(a){return R.relations(fake(a)).filter(function(x){return /합$/.test(x.type)&&x.type!=='육합'&&x.type!=='천간합';}).map(function(x){return x.type+x.chars+x.extra;}).join(',');} return t(['甲申','甲子','甲辰','乙丑'])+' / '+t(['丙寅','丙子','丙辰','乙巳'])+' / '+t(['丙亥','丙子','丙丑','乙巳'].map(fixGz)); }, want:'삼합申子辰→ 수 / 반합子辰→ 수 / 방합亥子丑→ 수' },
+  { id:'G4', label:'공망 2,000일 vs lunar getDayXunKong()', fn:function(){ var bad=0; for(var i=0;i<2000;i++){ var t=Date.UTC(1912,0,1)+Math.floor(Math.random()*188*365.25)*864e5, d=new Date(t); var lu=Solar.fromYmd(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()).getLunar(); var g=fake(['甲子','甲子',lu.getDayInGanZhi(),'甲子']); if(R.sinsal(g).gongmang.branches!==lu.getDayXunKong()) bad++; } return '불일치 '+bad; }, want:'불일치 0' },
+  { id:'H1', label:'A4 사람(戊 일간)의 2026-11-25 일진', fn:function(){ var r=E.calculate({year:2000,month:1,day:1,hour:0,minute:0,gender:'M'}); var d=SajuToday.analyze(r,{y:2026,m:11,d:25}).day; return d.gz.han+' '+d.sip+' / '+d.rel.map(function(x){return x.type+x.chars+'('+x.with+')';}).join(' '); }, want:'癸卯 정재 / 천간합癸戊(일간 戊) 형卯子(월지·시지) 파卯午(일지)' },
+  { id:'H2', label:'일진 간지 1,000일 vs lunar getDayInGanZhi()', fn:function(){ var r=E.calculate({year:2000,month:1,day:1,hour:0,minute:0,gender:'M'}), bad=0; for(var i=0;i<1000;i++){ var d=new Date(Date.UTC(1912,0,1)+Math.floor(Math.random()*188*365.25)*864e5); var y=d.getUTCFullYear(),m=d.getUTCMonth()+1,dd=d.getUTCDate(); if(SajuToday.analyze(r,{y:y,m:m,d:dd},Date.UTC(2026,10,25)).day.gz.han!==Solar.fromYmd(y,m,dd).getLunar().getDayInGanZhi()) bad++; } return '불일치 '+bad; }, want:'불일치 0' },
+  { id:'H3', label:'반합은 가운데 글자 필수: 午寅 / 寅戌', fn:function(){ function t(a,b){return R.branchPair(E.BRANCHES.indexOf(a),E.BRANCHES.indexOf(b)).map(function(x){return x.type+x.extra;}).join(',')||'없음';} return t('午','寅')+' / '+t('寅','戌'); }, want:'반합→ 화 / 없음' },
+  { id:'I1', label:'궁합: 일간 甲 ↔ 己 (목극토, 갑기합)', fn:function(){ var g=G.compare(fake2(['甲子','甲子','甲子','甲子']),fake2(['己巳','己巳','己巳','己巳'])); return g.ilgan.rel.kind+' / 상대→나 '+g.ilgan.youToMe+' / 나→상대 '+g.ilgan.meToYou+' / '+g.ilgan.pair.map(function(x){return x.type+x.extra;}).join(',')+' / 일지 '+(g.ilji.pair.length||'없음'); }, want:'iCtrl / 상대→나 정재 / 나→상대 정관 / 천간합→ 토 / 일지 없음' },
+  { id:'I2', label:'궁합: 일지 子 ↔ 未 (해·원진) + 다른 자리 원진 수', fn:function(){ var g=G.compare(fake2(['甲子','甲子','甲子','甲子']),fake2(['乙未','乙未','乙未','乙未'])); return g.ilji.pair.map(function(x){return x.type;}).join(',')+' / 원진 '+g.cross.filter(function(x){return x.type==='원진';}).length; }, want:'해,원진 / 원진 15' },
+  { id:'I3', label:'궁합: 오행 채워 주기 (甲子×4 ↔ 丙午×4)', fn:function(){ var g=G.compare(fake2(['甲子','甲子','甲子','甲子']),fake2(['丙午','丙午','丙午','丙午'])); return g.fill.meGets.join('·')+' / '+g.fill.youGet.join('·'); }, want:'화 / 목·수' },
+  { id:'I4', label:'일간 오행 25쌍 → 같음·생·생받음·극·극받음 각 5', fn:function(){ var c={}; for(var a=0;a<5;a++) for(var b=0;b<5;b++){ var k=G.elRelation(a,b).kind; c[k]=(c[k]||0)+1; } return ['same','iGive','iGet','iCtrl','theyCtrl'].map(function(k){return k+c[k];}).join(' '); }, want:'same5 iGive5 iGet5 iCtrl5 theyCtrl5' },
+  { id:'J1', label:'자리 뜻 붙이기: "년지 卯 (일지 기준)" / 충(월지·일지) 문장', fn:function(){ var I=SajuInterpret; return I.gungLabel('년지 卯 (일지 기준)')+' / '+I.pairSentence('충','월지·일지'); }, want:'년지 卯(집안·가문) (일지 기준) / 가족·자란 환경 자리와 배우자·가장 가까운 사람 자리는 서로 부딪치며 변화·이동이 생기기 쉬워요.' },
+  { id:'추가-2020입춘', label:'라이브러리 입춘 → 한국 시각', fn:function(){ var r=E.calculate({year:2020,month:2,day:4,hour:18,minute:30,gender:'M'}); return r.jie.prev.name+' '+r.jie.prev.time; }, want:'입춘 2020-02-04 18:03' , partial:true }
+];
+var rows = document.getElementById('rows'), pass = 0;
+cases.forEach(function (c) {
+  var got, err;
+  try {
+    if (c.fn) got = c.fn();
+    else {
+      got = c.got(E.calculate(c.in));
+    }
+  } catch (e) { err = e.message; got = '에러: ' + err; }
+  var ok = !err && (c.partial ? String(got).indexOf(c.want) === 0 : got === c.want);
+  if (ok) pass++;
+  var tr = document.createElement('tr');
+  tr.innerHTML = '<td>' + c.id + '</td><td class="muted">' + (c.label || JSON.stringify(c.in)) + '</td><td>' + c.want + '</td><td>' + got + '</td><td class="' + (ok ? 'ok">통과' : 'bad">실패') + '</td>';
+  rows.appendChild(tr);
+});
+document.getElementById('summary').textContent = pass + ' / ' + cases.length + ' 통과' + (pass === cases.length ? ' ✅' : ' — 실패 항목 확인 필요');
+window.__result = { pass: pass, total: cases.length };
+</script>
+</body>
+</html>

@@ -29,6 +29,8 @@
 <script src="today.js"></script>
 <script src="gunghap.js"></script>
 <script src="flow.js"></script>
+<script src="haedam.js"></script>
+<script src="ilju.js"></script>
 <script>
 var E = SajuEngine, R = SajuRelations;
 // 간지 글자 4개(년·월·일·시) → 가짜 명식. 60갑자에 없는 짝(양간+음지)은 fixGz로 맞춤
@@ -84,6 +86,9 @@ var cases = [
   { id:'K2', label:'세운 1912~2100년 vs lunar getYearInGanZhiExact(6월 1일)', fn:function(){ var bad=0; for(var y=1912;y<=2100;y++){ if(SajuFlow.yearGz(y).han!==Solar.fromYmd(y,6,1).getLunar().getYearInGanZhiExact()) bad++; } return '불일치 '+bad; }, want:'불일치 0' },
   { id:'K3', label:'월운 12달 × 60년 vs lunar getMonthInGanZhiExact(15일)', fn:function(){ var r=E.calculate({year:2000,month:1,day:1,hour:12,minute:0,gender:'M'}), bad=0; for(var i=0;i<60;i++){ var y=1912+Math.floor(Math.random()*187); SajuFlow.wolun(r,y).forEach(function(m){ if(m.gz.han!==Solar.fromYmd(m.solarYear,m.solarMonth,15).getLunar().getMonthInGanZhiExact()) bad++; }); } return '불일치 '+bad; }, want:'불일치 0' },
   { id:'K4', label:'2000-01-01 12시 남자: 지금(2026-11-25) 대운 · 2027 세운 · 2027년 2월 월운 (포스텔러 만세력과 대조)', fn:function(){ var r=E.calculate({year:2000,month:1,day:1,hour:12,minute:0,gender:'M'}); var cur=SajuFlow.daewoon(r,Date.UTC(2026,10,25)).filter(function(x){return x.current;})[0]; var y=SajuFlow.yearReport(r,2027); return cur.gz.han+' '+cur.sip+' / '+y.gz.han+' '+y.sip+' / '+y.months[0].gz.han+' '+y.months[0].sip; }, want:'甲戌 편관 / 丁未 정인 / 壬寅 편재' },
+  { id:'L1', label:'태어난 곳 164곳(OSM) · 울릉군 경도 = 직접 입력 130.906 결과 같음 · 평생 총운 대운 10칸', fn:function(){ var n=Object.keys(E.CITIES).length; var o={year:1990,month:5,day:5,hour:6,minute:0,gender:'M'}; var a=E.calculate(Object.assign({city:'울릉군'},o)), b=E.calculate(Object.assign({lon:130.906},o)); var lf=SajuFlow.lifeFlow(a); return n+'곳 / '+(a.localTime===b.localTime&&a.pillars.hour.han===b.pillars.hour.han?'같음':'다름')+' / '+lf.list.length+'칸'; }, want:'164곳 / 같음 / 10칸' },
+  { id:'M1', label:'12신살 표 48칸 = 03 §5 표 = 정해 만세력 문서 = 카페 표 (인오술·신자진·사유축·해묘미 행, 겁살~화개 열)', fn:function(){ var T={2:'亥子丑寅卯辰巳午未申酉戌',8:'巳午未申酉戌亥子丑寅卯辰',5:'寅卯辰巳午未申酉戌亥子丑',11:'申酉戌亥子丑寅卯辰巳午未'}; var bad=0; Object.keys(T).forEach(function(b){ for(var k=0;k<12;k++){ var t=E.BRANCHES.indexOf(T[b][k]); if(SajuIlju.sin12(+b,t)!==SajuIlju.SIN12[k]) bad++; } }); [6,10].forEach(function(b){ for(var t=0;t<12;t++) if(SajuIlju.sin12(b,t)!==SajuIlju.sin12(2,t)) bad++; }); return '틀린 칸 '+bad; }, want:'틀린 칸 0' },
+  { id:'M2', label:'일주론 60개 모두 문장 5줄·빈칸 없음 / 갑자=1번·일지 정인·12운성 목욕 / 무술=괴강 / 갑진=백호', fn:function(){ var bad=0; for(var i=0;i<60;i++){ var g=E.ganzhi(i), x=SajuIlju.ilju(g.stem,g.branch); if(x.lines.length!==5||/undefined|NaN/.test(x.lines.join('')+x.nick)||x.no!==i+1) bad++; } var a=SajuIlju.ilju(0,0), m=SajuIlju.ilju(4,10), j=SajuIlju.ilju(0,4); return '빈칸 '+bad+' / '+a.no+'·'+a.sip+'·'+a.un+' / '+m.special.map(function(s){return s.name;}).join('')+' / '+j.special.map(function(s){return s.name;}).join(''); }, want:'빈칸 0 / 1·정인·목욕 / 괴강 / 백호' },
   { id:'추가-2020입춘', label:'라이브러리 입춘 → 한국 시각', fn:function(){ var r=E.calculate({year:2020,month:2,day:4,hour:18,minute:30,gender:'M'}); return r.jie.prev.name+' '+r.jie.prev.time; }, want:'입춘 2020-02-04 18:03' , partial:true }
 ];
 var rows = document.getElementById('rows'), pass = 0;

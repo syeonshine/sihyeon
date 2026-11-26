@@ -107,6 +107,30 @@
     return { y: y, m: m, firstDow: first, days: days };
   }
 
+  // ── 평생 총운: 대운 10칸을 "10년마다 떠오르는 주제"로 (03 §1 묶음 키워드로 쓴 문장 [관점])
+  var LIFE = {
+    '비겁': '<b>나 자신과 동료</b>가 주제가 되는 10년이에요. 독립하거나 내 이름으로 무언가를 시작하려는 마음이 커지고, 비슷한 사람들과 어울리며 힘을 얻어요. 경쟁도 같이 커지니 함께하는 사람과 몫을 미리 나누면 좋아요.',
+    '식상': '<b>표현과 재능</b>이 주제가 되는 10년이에요. 말·글·손재주·기술로 나를 드러내고, 만든 것이 결과로 쌓이기 쉬운 시기예요. 하고 싶은 걸 꺼내는 만큼 꾸준함을 같이 챙기면 좋아요.',
+    '재성': '<b>돈과 현실 감각</b>이 주제가 되는 10년이에요. 일의 결과·수입·생활 기반을 다지는 데 관심이 쏠려요. 숫자로 목표를 세우고 관리하면 힘이 잘 붙는 시기예요.',
+    '관성': '<b>일·책임·규칙</b>이 주제가 되는 10년이에요. 조직이나 사회 안에서 역할과 자리가 생기고, 지켜야 할 것도 늘어나요. 책임감이 인정으로 이어지기 쉬운 만큼 쉬는 시간도 일정에 넣어 주세요.',
+    '인성': '<b>배움과 도움</b>이 주제가 되는 10년이에요. 공부·자격·생각 정리처럼 안을 채우는 일이 잘 맞고, 도와주는 사람을 만나기 쉬워요. 배운 걸 실제로 써 보는 실행이 짝이 되면 좋아요.'
+  };
+  function stage(a) { return a < 20 ? '어린 시절·학창 시절' : a < 40 ? '청년기' : a < 60 ? '중년기' : a < 80 ? '장년기' : '노년기'; }
+  function lifeFlow(r, nowMs) {
+    var list = daewoon(r, nowMs).map(function (d, i, all) {
+      var to = all[i + 1] ? all[i + 1].age - 1 : d.age + 9;
+      var dj = function (t) { return d.rel.some(function (x) { return x.type === t && x.with.split('·').indexOf('일지') >= 0; }); };
+      return { age: d.age, to: to, fromYear: d.fromYear, gz: d.gz, sip: d.sip, bSip: d.bSip, un: d.un, group: d.group, isNew: d.isNew,
+        current: d.current, stage: stage((d.age + to) / 2), text: LIFE[d.group], chung: dj('충'), hap: dj('육합') };
+    });
+    return {
+      list: list,
+      news: list.filter(function (x) { return x.isNew; }),
+      changes: list.filter(function (x) { return x.chung; }),
+      first: r.daewoon.startAge
+    };
+  }
+
   // 지금 대운·세운 요약 (리포트 표지용)
   function summary(r, nowMs) {
     var dw = daewoon(r, nowMs).filter(function (x) { return x.current; })[0] || null;
@@ -114,5 +138,5 @@
   }
 
   root.SajuFlow = { iljuName: iljuName, yearGz: yearGz, look: look, seun: seun, daewoon: daewoon, wolun: wolun,
-    yearReport: yearReport, calendar: calendar, summary: summary, YEAR10: YEAR10, JIE: JIE };
+    yearReport: yearReport, calendar: calendar, summary: summary, lifeFlow: lifeFlow, LIFE: LIFE, YEAR10: YEAR10, JIE: JIE };
 })(typeof window !== 'undefined' ? window : this);

@@ -1,0 +1,1805 @@
+<title>오늘의 타로!</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap">
+<style>
+  /* 레이아웃: 가운데 한 줄 기둥. 위에 탭, 아래로 질문 → 카드 → 해석이 차례로 내려오는 구조 */
+  :root {
+    --bg: #120d24;          /* 밤하늘 */
+    --bg-2: #2b1d55;        /* 위쪽 보랏빛 */
+    --panel: rgba(255,255,255,.05);
+    --gold: #e8c77a;        /* 금박 */
+    --gold-dim: #a88f55;
+    --ink: #1d1436;         /* 금색 위 글자 */
+    --text: #f3ecff;
+    --muted: #b7a9d6;
+    --faint: #7d70a3;
+    --up: #3c6e4f; --up-text: #dff5e6;
+    --rev: #7a3a4a; --rev-text: #ffe1e8;
+    --display: "Gowun Batang", "Batang", serif;
+    --body: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(ellipse at top, var(--bg-2) 0%, var(--bg) 60%) fixed, var(--bg);
+    color: var(--text); font-family: var(--body); font-size: 15px; line-height: 1.6;
+    overflow-x: hidden;
+  }
+  .stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .star { position: absolute; background: #fff; border-radius: 50%; animation: twinkle 3s infinite ease-in-out; }
+  @keyframes twinkle { 0%,100% { opacity: .2 } 50% { opacity: 1 } }
+
+  main {
+    position: relative; z-index: 1; max-width: 1000px; margin: 0 auto; text-align: center;
+    padding-block: 36px 80px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  h1 { font-family: var(--display); font-size: clamp(1.8rem, 6vw, 2.4rem); color: var(--gold); letter-spacing: .12em; text-wrap: balance; }
+  .sub { color: var(--muted); margin: 4px 0 10px; }
+  .greet { font-family: var(--display); color: var(--text); opacity: .85; font-size: .95rem; max-width: 520px; margin: 0 auto 22px; text-wrap: balance; }
+  .master-open { font-family: var(--display); color: var(--text); margin-bottom: 6px; }
+  .summary ul { margin: 8px 0 0 1.1em; display: grid; gap: 4px; }
+  .summary .sign { color: var(--gold); }
+
+  /* 탭 */
+  .tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; border: 1px solid rgba(232,199,122,.35); margin-bottom: 30px; }
+  .tab { border: none; background: transparent; color: var(--muted); padding: 8px 18px; border-radius: 999px; cursor: pointer; font: inherit; }
+  .tab[aria-selected="true"] { background: var(--gold); color: var(--ink); font-weight: 700; }
+  button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  .view { animation: fadeIn .5s ease; }
+  @keyframes fadeIn { from { opacity: .3; transform: translateY(8px) } to { opacity: 1; transform: none } }
+
+  textarea, input[type=text] {
+    width: 100%; max-width: 520px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--gold-dim);
+    background: var(--panel); color: var(--text); font: inherit; resize: none;
+  }
+  textarea { height: 84px; }
+  textarea::placeholder, input::placeholder { color: var(--faint); }
+  .label { color: var(--gold); font-family: var(--display); font-weight: 700; margin: 22px 0 10px; letter-spacing: .05em; }
+
+  .chips { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .chip {
+    padding: 10px 16px; border-radius: 12px; border: 1px solid var(--gold-dim);
+    background: transparent; color: var(--text); cursor: pointer; font: inherit; transition: .2s; min-width: 120px;
+  }
+  .chip small { display: block; color: var(--muted); font-size: .78rem; }
+  .chip[aria-pressed="true"] { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+  .chip[aria-pressed="true"] small { color: #3d2f63; }
+
+  .main-btn {
+    padding: 13px 34px; border-radius: 999px; border: none; cursor: pointer; font: inherit;
+    background: linear-gradient(135deg, #f5d98f, #c9a14f); color: var(--ink);
+    font-weight: 700; box-shadow: 0 0 24px rgba(232,199,122,.35); transition: .2s;
+  }
+  .main-btn:hover { transform: translateY(-2px); box-shadow: 0 0 34px rgba(232,199,122,.55); }
+  .main-btn:disabled { opacity: .4; cursor: default; transform: none; }
+  .ghost-btn {
+    padding: 11px 20px; border-radius: 999px; cursor: pointer; font: inherit;
+    border: 1px solid var(--gold-dim); background: transparent; color: var(--text); transition: .2s;
+  }
+  .ghost-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .ghost-btn:disabled { opacity: .45; cursor: default; }
+  .start-row { margin-top: 28px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; align-items: center; }
+  .start-hint { color: var(--faint); font-size: .8rem; margin-top: 10px; }
+
+  /* 카드 고르기 */
+  .guide { color: var(--muted); margin-bottom: 18px; }
+  .guide b { color: var(--gold); }
+  .deck { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-bottom: 26px; }
+  .pick {
+    width: 56px; height: 90px; border-radius: 6px; cursor: pointer; overflow: hidden; padding: 0;
+    background: linear-gradient(160deg, #33236a, #1a1238); border: 1px solid var(--gold-dim);
+    transition: transform .2s, box-shadow .2s, opacity .3s;
+  }
+  .deck.full .pick { width: 40px; height: 64px; }
+  .pick:hover { transform: translateY(-8px); box-shadow: 0 0 16px rgba(232,199,122,.5); }
+  .pick { position: relative; }
+  .pick.chosen { transform: translateY(-14px); border-color: var(--gold); box-shadow: 0 0 18px rgba(232,199,122,.75); }
+  .pick.chosen::after { content: attr(data-order); position: absolute; inset: 0; display: grid; place-items: center;
+    background: rgba(20,14,44,.55); color: var(--gold); font-family: var(--display); font-weight: 700; font-size: 1.3rem; }
+  .pick-hint { color: var(--faint); font-size: .8rem; margin: -10px 0 14px; }
+
+  /* 결과 카드: --cw 하나로 크기 조절, 안쪽은 em 단위라 같이 줄어들어 */
+  .result-row { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-bottom: 22px; }
+  .slot { width: var(--cw); --cw: 180px; }
+  .result-row.many .slot { --cw: 150px; }
+  .slot-label { color: var(--gold); font-family: var(--display); font-weight: 700; margin-bottom: 8px; font-size: .95rem; }
+  .card { width: var(--cw); height: calc(var(--cw) * 5 / 3); perspective: 1000px; cursor: pointer; font-size: calc(var(--cw) / 180 * 16px); text-align: center; }
+  .card-inner { position: relative; width: 100%; height: 100%; transition: transform .8s; transform-style: preserve-3d; }
+  .card.flipped .card-inner { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0; border-radius: .9em; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    border: 2px solid var(--gold); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .back { background: linear-gradient(160deg, #33236a, #1a1238); overflow: hidden; }
+  .back-art, .pick svg { width: 100%; height: 100%; fill: none; stroke: var(--gold); stroke-width: 1.2; display: block; }
+  .back-art polygon, .pick svg polygon { fill: var(--gold); }
+  .front {
+    transform: rotateY(180deg);
+    background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--c) 85%, white 15%) 0%, var(--c) 30%, #140d2b 85%);
+    box-shadow: 0 0 26px color-mix(in srgb, var(--c) 60%, transparent);
+    color: var(--gold); padding: .9em .6em .6em; overflow: hidden;
+  }
+  .front::before { content: ""; position: absolute; inset: .45em; border: 1px solid rgba(232,199,122,.55); border-radius: .55em; }
+  .front::after {
+    content: ""; position: absolute; inset: 0; opacity: .5;
+    background-image:
+      radial-gradient(1px 1px at 20% 30%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 75% 18%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 85% 62%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 12% 70%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 60% 85%, #fff 50%, transparent 51%);
+  }
+  .front-content {
+    position: relative; z-index: 1; height: 100%; width: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    transition: transform .6s .8s;
+  }
+  .front.reversed .front-content { transform: rotate(180deg); }
+  .numeral { font-family: Georgia, serif; font-size: .95em; letter-spacing: .2em; margin-top: .2em; }
+  .art-circle {
+    width: 8.6em; height: 8.6em; border-radius: 50%; border: 1px solid rgba(232,199,122,.6);
+    background: radial-gradient(circle, rgba(255,255,255,.12), rgba(0,0,0,.15));
+    display: flex; align-items: center; justify-content: center;
+  }
+  .art { width: 7em; height: 7em; fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+         filter: drop-shadow(0 0 3px rgba(232,199,122,.6)); }
+  .art polygon { fill: rgba(232,199,122,.25); }
+  .banner {
+    width: 100%; padding: .35em 0 .3em; border-radius: .4em; color: var(--ink);
+    background: linear-gradient(90deg, transparent, rgba(232,199,122,.95) 12%, rgba(232,199,122,.95) 88%, transparent);
+  }
+  .card-name { font-family: var(--display); font-size: 1.05em; font-weight: 700; line-height: 1.3; }
+  .card-en { font-family: Georgia, serif; font-size: .68em; color: #4a3a1a; letter-spacing: .04em; }
+  .tap { color: var(--muted); font-size: .9rem; margin-bottom: 14px; }
+
+  /* 해석 */
+  .question-box { color: var(--muted); margin-bottom: 22px; font-style: italic; }
+  .reading { max-width: 720px; margin: 0 auto 24px; text-align: left; display: flex; flex-direction: column; gap: 12px; }
+  .reading-item { background: var(--panel); border: 1px solid rgba(232,199,122,.3); border-radius: 14px; padding: 16px 18px; animation: fadeIn .5s ease; }
+  .reading-item h3 { color: var(--gold); font-family: var(--display); margin-bottom: 4px; font-size: 1.05rem; }
+  .badge { display: inline-block; font-family: var(--body); font-size: .72rem; padding: 1px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle; font-weight: 400; }
+  .badge.up { background: var(--up); color: var(--up-text); }
+  .badge.rev { background: var(--rev); color: var(--rev-text); }
+  .keywords { color: var(--muted); font-size: .88rem; margin-bottom: 4px; }
+  .dir-hint { font-size: .85rem; color: var(--muted); background: rgba(255,255,255,.04); border-radius: 8px; padding: 6px 10px; margin: 6px 0 8px; }
+  .dir-hint b { color: var(--text); font-weight: 400; }
+
+  /* 처음 보는 사람용 설명 */
+  .help { max-width: 620px; margin: 0 auto 22px; text-align: left; border: 1px solid rgba(232,199,122,.35); border-radius: 14px; background: var(--panel); }
+  .help summary { cursor: pointer; padding: 12px 16px; color: var(--gold); font-weight: 700; list-style-position: inside; }
+  .help-body { padding: 0 18px 16px; font-size: .92rem; }
+  .help-lead { margin-bottom: 12px; }
+  .help-lead b { color: var(--gold); font-weight: 400; }
+  .help dl { display: grid; gap: 4px; }
+  .help dt { color: var(--gold); font-family: var(--display); font-weight: 700; margin-top: 8px; }
+  .help dt .badge { margin-left: 0; font-size: .82rem; padding: 2px 10px; }
+  .help dd { color: var(--text); }
+  .help dd b { color: var(--gold); font-weight: 400; }
+  .summary { border-color: var(--gold); background: rgba(232,199,122,.08); }
+  .ai-box { border-color: var(--gold); background: linear-gradient(160deg, rgba(232,199,122,.12), rgba(255,255,255,.03)); }
+  .ai-text { white-space: pre-wrap; }
+  .ai-text.thinking { color: var(--muted); animation: twinkle 1.6s infinite; }
+  .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .status { color: var(--muted); font-size: .88rem; min-height: 1.4em; margin: 6px 0 4px; }
+  .memo-row { max-width: 520px; margin: 0 auto 14px; display: flex; gap: 8px; }
+  .memo-row input { flex: 1; min-width: 0; }
+  .note { color: var(--faint); font-size: .8rem; margin-top: 26px; }
+
+  /* 오늘의 카드 */
+  .daily-intro { color: var(--muted); max-width: 440px; margin: 0 auto 22px; }
+  .daily-date { color: var(--gold); font-family: var(--display); font-size: 1.15rem; margin-bottom: 4px; }
+
+  /* 일기 */
+  .journal { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; text-align: left; }
+  .entry { background: var(--panel); border: 1px solid rgba(232,199,122,.28); border-radius: 14px; padding: 16px 18px; }
+  .entry-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .entry-date { color: var(--gold); font-family: var(--display); font-weight: 700; }
+  .entry-spread { color: var(--muted); font-size: .85rem; }
+  .entry-q { margin: 10px 0 12px; display: flex; gap: 8px; align-items: baseline; }
+  .q-label { flex: none; font-size: .75rem; color: var(--ink); background: var(--gold); border-radius: 6px; padding: 1px 7px; }
+  .q-text { color: var(--text); font-size: 1rem; min-width: 0; overflow-wrap: anywhere; }
+  .q-none { color: var(--muted); font-size: .9rem; }
+  .topic-badge { font-family: var(--display); font-weight: 700; font-size: 1.1rem; color: var(--gold); }
+  .entry-cards { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .mini { width: 74px; text-align: center; }
+  .mini .card { --cw: 74px; cursor: default; }
+  .mini .card .banner, .mini .card .numeral { display: none; }
+  .mini .front-content { justify-content: center; }
+  .mini .art-circle { width: 9.5em; height: 9.5em; }
+  .mini-label b { color: var(--text); font-weight: 400; }
+  .mini-label { font-size: .72rem; color: var(--muted); margin-top: 3px; line-height: 1.3; }
+  .entry details { margin-top: 6px; }
+  .entry summary { cursor: pointer; color: var(--gold); font-size: .9rem; }
+  .entry .ai-text { margin-top: 6px; font-size: .92rem; }
+  .entry-answer { display: flex; gap: 8px; align-items: baseline; margin: 4px 0 8px; padding: 10px 12px; border-radius: 10px; background: rgba(232,199,122,.08); border: 1px solid rgba(232,199,122,.25); font-size: .92rem; }
+  .entry-answer p { margin: 0; }
+  .entry-answer-key { color: var(--muted); font-size: .86rem; margin-top: 4px !important; }
+  .entry-memo { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+  .entry-del { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; align-items: center; font-size: .85rem; color: var(--muted); }
+  .small-btn { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--gold-dim); background: transparent; color: var(--muted); cursor: pointer; font: inherit; font-size: .82rem; }
+  .small-btn.danger { border-color: #c2667a; color: #ffb3c2; }
+  .empty { color: var(--muted); text-align: center; padding: 30px 10px; border: 1px dashed rgba(232,199,122,.3); border-radius: 14px; }
+  .journal-note { color: var(--faint); font-size: .82rem; margin-bottom: 14px; }
+
+  /* 월하 선생 */
+  .master { display: inline-flex; align-items: center; gap: 12px; margin: 10px 0 6px; text-align: left; }
+  .master-avatar { width: 56px; height: 56px; flex: none; }
+  .master-avatar circle:first-child { fill: #1f1640; stroke: var(--gold); stroke-width: 1.5; }
+  .master-avatar .moon { fill: var(--gold); }
+  .master-avatar .twinkle { fill: #fff6d8; animation: twinkle 2.4s infinite; }
+  .master-name { font-family: var(--display); font-weight: 700; font-size: 1.15rem; color: var(--gold); }
+  .master-name span { font-size: .8rem; color: var(--muted); font-weight: 400; margin-left: 4px; }
+  .master-title { color: var(--muted); font-size: .85rem; }
+
+  /* 질문 다듬기 */
+
+  /* 카드 도감 */
+  .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px; margin-top: 20px; }
+  .dex-item { --cw: 96px; background: none; border: none; color: var(--muted); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; font: inherit; font-size: .8rem; padding: 4px; border-radius: 10px; }
+  .dex-item:hover .card { transform: translateY(-4px); }
+  .dex-item .card { transition: transform .2s; }
+  .overlay { position: fixed; inset: 0; z-index: 50; background: rgba(8,5,20,.78); display: flex; align-items: center; justify-content: center;
+             padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+  .overlay[hidden] { display: none; }
+  .dex-detail { position: relative; background: #1a1236; border: 1px solid var(--gold-dim); border-radius: 18px; padding: 22px; max-width: 620px; width: 100%; max-height: 100%; overflow-y: auto;
+                display: flex; gap: 22px; align-items: flex-start; text-align: left; }
+  .dex-card { --cw: 170px; flex: none; }
+  .dex-info { min-width: 0; }
+  .dex-info h3 { font-family: var(--display); color: var(--gold); font-size: 1.4rem; }
+  .card-en-line { font-family: Georgia, serif; color: var(--muted); margin-bottom: 8px; }
+  .dex-mean { margin-top: 12px; }
+  .dex-mean .badge { margin-left: 0; }
+  .dex-mean p { margin-top: 4px; }
+  .dex-close { position: absolute; top: 12px; right: 12px; }
+  .img-box { background: #1a1236; border: 1px solid var(--gold-dim); border-radius: 18px; padding: 18px; max-width: 460px; width: 100%; max-height: 100%; overflow-y: auto; text-align: center; }
+  .img-box img { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 10px; display: block; margin: 0 auto 12px; -webkit-touch-callout: default; user-select: auto; }
+  .img-tip { color: var(--text); font-size: .9rem; margin-bottom: 10px; }
+
+  /* 일기 통계 */
+  .stats { max-width: 760px; margin: 0 auto 18px; text-align: left; background: rgba(232,199,122,.07); border: 1px solid var(--gold-dim); border-radius: 14px; padding: 16px 18px; }
+  .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .stat b { display: block; font-family: var(--display); color: var(--gold); font-size: 1.5rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: .85rem; }
+  .stat.top b { font-size: 1.05rem; }
+  .suit-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; margin: 14px 0 6px; background: rgba(255,255,255,.06); }
+  .suit-bar i { display: block; height: 100%; }
+  .suit-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .8rem; color: var(--muted); }
+  .suit-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .stats-comment { margin-top: 12px; font-family: var(--display); }
+
+  /* 질문에 대한 답 */
+  .q-link { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(232,199,122,.25); color: var(--text); font-size: .93rem; }
+  .reading-item.answer { border-color: var(--gold); background: linear-gradient(160deg, rgba(232,199,122,.14), rgba(232,199,122,.04)); }
+  .answer-q { color: var(--muted); font-size: .92rem; margin: 4px 0 8px; }
+  .verdict { font-size: 1.02rem; font-family: var(--display); color: var(--text); margin-bottom: 8px; }
+  .verdict b { color: var(--gold); }
+  .answer-key { margin-bottom: 6px; }
+  .answer-note { color: var(--faint); font-size: .8rem; }
+
+  /* 효과음 버튼 */
+  main { position: relative; }
+  .sound-btn { position: absolute; top: 0; right: 0; z-index: 2; }
+  .sound-btn[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); }
+
+  /* 오늘의 카드 연속 기록 */
+  .streak-box { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 auto 18px; padding: 12px 18px; max-width: 420px;
+    background: rgba(232,199,122,.08); border: 1px solid var(--gold-dim); border-radius: 14px; color: var(--muted); font-size: .88rem; }
+  .streak-num { color: var(--gold); font-family: var(--display); font-weight: 700; font-size: 1.25rem; }
+  .streak-line { color: var(--gold); font-family: var(--display); margin-bottom: 8px; }
+  .streak-msg { color: var(--text); font-size: .9rem; }
+
+  /* 카드 수집 도감 */
+  .dex-prog { max-width: 560px; margin: 0 auto 16px; text-align: left; }
+  .dex-prog-top { display: flex; justify-content: space-between; color: var(--gold); font-family: var(--display); margin-bottom: 6px; }
+  .dex-prog-bar { height: 10px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .dex-prog-bar i { display: block; height: 100%; background: linear-gradient(90deg, #c9a14f, #f3dc9c); border-radius: 999px; transition: width .6s; }
+  .dex-prog-msg { color: var(--muted); font-size: .85rem; margin-top: 6px; }
+  .dex-item.unseen .card { opacity: .38; filter: grayscale(.7); }
+  .dex-item.unseen span { color: var(--faint); }
+  .dex-item.seen span { color: var(--gold); }
+  .dex-item.seen .card { box-shadow: 0 0 14px rgba(232,199,122,.45); border-radius: 8px; }
+
+  /* 셔플 연출 */
+  .shuffle-stage { position: relative; width: 220px; height: 150px; margin: 10px auto 22px; }
+  .sh-card { position: absolute; left: 50%; top: 50%; width: 64px; height: 102px; margin: -51px 0 0 -32px; border-radius: 7px; overflow: hidden;
+    background: linear-gradient(160deg, #33236a, #1a1238); border: 1px solid var(--gold-dim); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  .shuffling .sh-card { animation: riffle 0.9s ease-in-out infinite; }
+  .shuffling .sh-card:nth-child(2n) { animation-name: riffle2; }
+  .sh-card:nth-child(1) { animation-delay: 0s; } .sh-card:nth-child(2) { animation-delay: .12s; } .sh-card:nth-child(3) { animation-delay: .24s; }
+  .sh-card:nth-child(4) { animation-delay: .36s; } .sh-card:nth-child(5) { animation-delay: .48s; } .sh-card:nth-child(6) { animation-delay: .6s; }
+  @keyframes riffle { 0%,100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(-62px) rotate(-12deg); } }
+  @keyframes riffle2 { 0%,100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(62px) rotate(12deg); } }
+  .shuffle-count { color: var(--faint); font-size: .82rem; margin-top: 10px; }
+
+  /* 이어서 묻기 */
+  .chat { max-width: 640px; margin: 18px auto 6px; text-align: left; background: var(--panel); border: 1px solid rgba(232,199,122,.3); border-radius: 14px; padding: 16px 18px; }
+  .chat h3 { color: var(--gold); font-family: var(--display); font-size: 1.05rem; margin-bottom: 4px; }
+  .chat-sub { color: var(--muted); font-size: .85rem; margin-bottom: 10px; }
+  .chat-log { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .bubble { padding: 9px 13px; border-radius: 14px; max-width: 88%; white-space: pre-wrap; font-size: .93rem; }
+  .bubble.me { align-self: flex-end; background: rgba(232,199,122,.18); border-bottom-right-radius: 4px; }
+  .bubble.wol { align-self: flex-start; background: rgba(255,255,255,.06); border: 1px solid var(--gold-dim); border-bottom-left-radius: 4px; }
+  .bubble.wol.thinking { color: var(--muted); animation: twinkle 1.6s infinite; }
+  .chat-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .chat-form { display: flex; gap: 8px; }
+  .chat-form input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--gold-dim); background: rgba(0,0,0,.25); color: var(--text); font: inherit; }
+  .chat-form button { flex: none; }
+  .chat-left { color: var(--faint); font-size: .8rem; margin-top: 6px; }
+  .entry .chat-log { margin-top: 8px; }
+
+  /* 일기 모아 보기 + 한 달 돌아보기 */
+  .journal-tools { max-width: 760px; margin: 0 auto 14px; display: flex; flex-direction: column; gap: 10px; }
+  .journal-tools .chips { justify-content: flex-start; gap: 6px; }
+  .journal-tools .chip { padding: 5px 12px; font-size: .85rem; min-width: 0; flex: none; }
+  .month-box { text-align: left; background: rgba(232,199,122,.07); border: 1px solid var(--gold-dim); border-radius: 14px; padding: 14px 16px; }
+  .month-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .month-row select { padding: 6px 10px; border-radius: 10px; border: 1px solid var(--gold-dim); background: rgba(0,0,0,.25); color: var(--text); font: inherit; }
+  .month-out { margin-top: 10px; font-size: .93rem; }
+  .month-out ul { margin: 6px 0 0 18px; }
+  .month-out .ai-text { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--gold-dim); }
+
+  @media (max-width: 520px) {
+    .slot { --cw: 104px; }
+    .result-row.single .slot { --cw: 200px; }
+    .result-row.many .slot { --cw: 140px; }
+    .result-row { gap: 10px; }
+    .pick { width: 46px; height: 74px; }
+    .deck.full .pick { width: 34px; height: 54px; }
+    .deck { gap: 5px; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
+    .tab { padding: 8px 2px; font-size: .8rem; white-space: nowrap; }
+    .greet { font-size: .88rem; }
+    /* 폰에서 3장일 때는 카드가 작아서 그림을 줄이고 이름이 두 줄로 들어가게 */
+    .result-row:not(.single):not(.many) .art-circle { width: 7.4em; height: 7.4em; }
+    .result-row:not(.single):not(.many) .art { width: 6em; height: 6em; }
+    .result-row:not(.single):not(.many) .card-en { display: none; }
+    .result-row:not(.single):not(.many) .card-name { font-size: 1.15em; line-height: 1.15; word-break: keep-all; }
+    .chip { min-width: 0; flex: 1 1 40%; }
+    .actions .ghost-btn { flex: 1 1 40%; }
+    .dex-detail { flex-direction: column; align-items: center; padding: 18px; }
+    .dex-card { --cw: 150px; }
+    .dex-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+    .dex-item { --cw: 80px; }
+    .master-avatar { width: 46px; height: 46px; }
+    .sound-btn { position: static; display: block; margin: 0 0 6px auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+
+<div class="stars" id="stars"></div>
+
+<main>
+  <button class="small-btn sound-btn" id="soundBtn" aria-pressed="false">🔇 소리 끔</button>
+  <h1>✦ 오늘의 타로 ✦</h1>
+  <div class="master">
+    <svg class="master-avatar" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="30"/>
+      <path d="M38 14 A18 18 0 1 0 38 50 A21 21 0 0 1 38 14Z" class="moon"/>
+      <polygon points="46,20 47.2,23 50,23.4 47.8,25.3 48.5,28.2 46,26.6 43.5,28.2 44.2,25.3 42,23.4 44.8,23" class="twinkle"/>
+      <circle cx="50" cy="38" r="1.3" class="twinkle"/><circle cx="44" cy="46" r="1" class="twinkle"/>
+    </svg>
+    <div class="master-text">
+      <div class="master-name">월하 선생 <span>月下</span></div>
+      <div class="master-title">30년 경력 타로 마스터</div>
+    </div>
+  </div>
+  <p class="greet">"어서 오세요, 월하예요. 달이 뜨면 카드가 말을 한답니다.<br>마음을 차분히 하고, 궁금한 것 하나만 떠올려 보세요."</p>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-draw" aria-selected="true" data-view="draw">타로 보기</button>
+    <button class="tab" role="tab" id="tab-daily" aria-selected="false" data-view="daily">오늘의 카드</button>
+    <button class="tab" role="tab" id="tab-dex" aria-selected="false" data-view="dex">카드 도감</button>
+    <button class="tab" role="tab" id="tab-journal" aria-selected="false" data-view="journal">타로 일기</button>
+  </nav>
+
+  <!-- 타로 보기: 1단계 질문 + 배치 고르기 -->
+  <section class="view" id="view-draw">
+    <details class="help" id="help">
+      <summary>🔰 타로가 처음이세요? 읽는 법 보기</summary>
+      <div class="help-body">
+        <p class="help-lead">타로는 카드 그림에 담긴 뜻으로 지금 상황을 돌아보는 놀이예요. 미래를 맞히는 게 아니라, <b>내 고민을 다른 눈으로 보게 도와주는 도구</b>라고 생각하면 돼요.</p>
+        <dl>
+          <dt><span class="badge up">똑바로 (정방향)</span></dt>
+          <dd>카드가 <b>바로 선 채로</b> 나온 거예요. 카드의 뜻이 그대로, 잘 흘러간다는 의미예요.<br>예) '태양' 카드가 똑바로 → 일이 잘 풀려요.</dd>
+          <dt><span class="badge rev">거꾸로 (역방향)</span></dt>
+          <dd>카드가 <b>위아래가 뒤집혀서</b> 나온 거예요. 카드의 뜻이 약해지거나, 막혀 있거나, "조심하세요"라는 신호예요. 나쁜 카드라는 뜻은 아니에요.<br>예) '태양' 카드가 거꾸로 → 좋은 기운은 있는데 아직 살짝 흐려요.</dd>
+          <dt>메이저 카드 (22장)</dt>
+          <dd>'바보', '별', '태양'처럼 이름이 붙은 카드예요. <b>인생의 큰 흐름</b>을 보여 줘요.</dd>
+          <dt>마이너 카드 (56장)</dt>
+          <dd><b>일상의 작은 일</b>을 보여 주는 카드예요. 무늬가 4가지예요.<br>
+            🔥 완드(지팡이) = 열정·일 / 💧 컵 = 감정·사랑 / 🗡️ 소드(검) = 생각·고민 / 🪙 펜타클(동전) = 돈·현실<br>
+            시종·기사·여왕·왕은 '사람 카드'로, 그런 성격의 사람이나 태도를 뜻해요.</dd>
+          <dt>자리</dt>
+          <dd>카드를 여러 장 뽑으면 장마다 묻는 게 달라요. 예를 들어 '과거' 자리에 나온 카드는 지난 일을, '미래' 자리는 앞으로를 말해 줘요.</dd>
+        </dl>
+      </div>
+    </details>
+    <textarea id="question" placeholder="궁금한 것을 적어 보세요 (안 적어도 괜찮아요)&#10;예: 이번 달 공모전 잘 될까요?"></textarea>
+    <p class="label">무엇이 궁금하세요?</p>
+    <div class="chips" id="spreadChips"></div>
+    <p class="label">카드를 몇 장으로 볼까요?</p>
+    <div class="chips" id="deckChips">
+      <button class="chip" id="deck-major" aria-pressed="true" data-deck="major">22장 (메이저)<small>큰 흐름만 간단히</small></button>
+      <button class="chip" id="deck-full" aria-pressed="false" data-deck="full">78장 (전체)<small>작은 일까지 자세히</small></button>
+    </div>
+    <div class="start-row">
+      <button class="main-btn" id="startBtn">직접 섞기 🔮</button>
+      <button class="ghost-btn" id="quickBtn">바로 펼치기 ⚡</button>
+    </div>
+    <p class="start-hint">직접 섞기: 내가 멈추고 싶을 때 멈춰요 · 바로 펼치기: 알아서 섞어서 바로 보여 드려요</p>
+  </section>
+
+  <!-- 2단계: 카드 고르기 -->
+  <section class="view" id="view-pick" hidden>
+    <div id="shuffleWrap">
+      <p class="guide">"마음속으로 질문을 떠올리면서, 멈추고 싶을 때 눌러 주세요." — 월하</p>
+      <div class="shuffle-stage shuffling" id="shuffleStage" aria-hidden="true"></div>
+      <button class="main-btn" id="stopBtn">✋ 그만 섞기</button>
+      <p class="shuffle-count" id="shuffleCount"></p>
+    </div>
+    <div id="pickWrap" hidden>
+      <p class="guide">마음이 가는 카드를 <b id="remain">1</b>장 골라 주세요</p>
+      <p class="pick-hint">잘못 고르셨으면 그 카드를 한 번 더 누르면 취소돼요</p>
+      <div class="deck" id="deck"></div>
+      <button class="main-btn" id="revealBtn" disabled>결과 보기</button>
+    </div>
+  </section>
+
+  <!-- 오늘의 카드 -->
+  <section class="view" id="view-daily" hidden>
+    <p class="daily-date" id="dailyDate"></p>
+    <p class="daily-intro">"하루를 시작하기 전에 카드 한 장을 보는 건 제가 30년 동안 지켜 온 습관이에요." — 월하<br>오늘 하루를 위한 카드 한 장이에요. 오늘 안에 다시 열어도 같은 카드가 나와요.</p>
+    <div class="streak-box" id="streakBox"></div>
+    <button class="main-btn" id="dailyBtn">오늘의 카드 열기 🌙</button>
+  </section>
+
+  <!-- 결과 (타로 보기 + 오늘의 카드 같이 씀) -->
+  <section class="view" id="view-result" hidden>
+    <p class="streak-line" id="streakLine" hidden></p>
+    <p class="question-box" id="questionShow"></p>
+    <div class="result-row" id="resultRow"></div>
+    <p class="tap" id="tapHint">카드를 눌러서 뒤집어 보세요 ✨</p>
+    <div class="reading" id="reading"></div>
+    <div id="afterAll" hidden>
+      <div class="memo-row">
+        <input type="text" id="memo" maxlength="100" placeholder="한 줄 메모를 남겨 보세요 (선택) 예: 발표 전날 뽑음">
+      </div>
+      <div class="actions">
+        <button class="ghost-btn" id="saveBtn">📔 일기에 저장</button>
+        <button class="ghost-btn" id="imgBtn">🖼️ 피드용 이미지</button>
+        <button class="ghost-btn" id="storyBtn">📱 스토리용 이미지</button>
+        <button class="ghost-btn" id="againBtn">다시 하기</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+    </div>
+    <p class="note">월하 선생은 '30년 경력 타로 마스터' 컨셉으로 만든 캐릭터예요.<br>타로는 재미와 생각 정리를 위한 거예요. 중요한 결정은 꼭 스스로 판단해 주세요 :)</p>
+  </section>
+
+  <!-- 카드 도감 -->
+  <section class="view" id="view-dex" hidden>
+    <p class="daily-intro">"카드 78장의 얼굴과 뜻을 모아 두었어요. 궁금한 카드를 눌러 보세요." — 월하</p>
+    <div class="dex-prog" id="dexProgress"></div>
+    <div class="chips" id="dexChips"></div>
+    <div class="dex-grid" id="dexGrid"></div>
+  </section>
+  <div class="overlay" id="imgOverlay" hidden>
+    <div class="img-box" role="dialog" aria-modal="true" aria-label="결과 이미지">
+      <img id="imgPreview" alt="타로 결과 이미지">
+      <p class="img-tip">📱 폰: 이미지를 <b>길게 눌러서</b> '사진에 저장'을 눌러 주세요<br>💻 컴퓨터: 이미지에서 <b>오른쪽 클릭 → 이미지를 다른 이름으로 저장</b></p>
+      <div class="actions">
+        <button class="main-btn" id="imgSave">💾 다시 저장해 보기</button>
+        <button class="ghost-btn" id="imgClose">닫기</button>
+      </div>
+      <p class="status" id="imgStatus" role="status"></p>
+    </div>
+  </div>
+  <div class="overlay" id="dexOverlay" hidden>
+    <div class="dex-detail" role="dialog" aria-modal="true" aria-labelledby="dexName">
+      <button class="small-btn dex-close" id="dexClose">닫기 ✕</button>
+      <div class="dex-card" id="dexCard"></div>
+      <div class="dex-info">
+        <h3 id="dexName"></h3>
+        <p class="card-en-line" id="dexEn"></p>
+        <p class="keywords" id="dexKind"></p>
+        <p class="keywords" id="dexKey"></p>
+        <div class="dex-mean"><span class="badge up">똑바로 (정방향)</span><p id="dexUp"></p></div>
+        <div class="dex-mean"><span class="badge rev">거꾸로 (역방향)</span><p id="dexRev"></p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 타로 일기 -->
+  <section class="view" id="view-journal" hidden>
+    <p class="journal-note" id="journalNote"></p>
+    <div class="stats" id="stats" hidden></div>
+    <div class="journal-tools" id="journalTools" hidden>
+      <div class="month-box">
+        <div class="month-row">
+          <b style="color:var(--gold);font-family:var(--display)">🌙 한 달 돌아보기</b>
+          <select id="monthSel" aria-label="돌아볼 달"></select>
+        </div>
+        <div class="month-out" id="monthOut"></div>
+      </div>
+      <div class="chips" id="journalFilter"></div>
+    </div>
+    <div class="journal" id="journal"></div>
+  </section>
+</main>
+
+<script>
+// =====================================================================
+// 1. 카드 데이터
+// =====================================================================
+
+// 메이저 아르카나 22장 (up = 카드가 똑바로 나왔을 때 뜻, rev = 거꾸로 나왔을 때 뜻)
+const MAJOR = [
+  { n: "0", ko: "바보", en: "The Fool", key: "새 출발 · 자유 · 모험",
+    up: "새로운 시작을 앞두고 있어요. 너무 계산하지 말고 설레는 마음을 따라가도 좋은 때예요. 겁내지 말고 첫발을 내디뎌 보세요.",
+    rev: "준비 없이 뛰어들면 넘어질 수 있어요. 하고 싶은 마음은 좋지만, 한 번만 더 점검해 보세요." },
+  { n: "I", ko: "마법사", en: "The Magician", key: "능력 · 실행력 · 시작",
+    up: "필요한 재료는 이미 다 갖고 있어요. 이제 직접 해 보기만 하면 돼요. 생각만 하던 아이디어를 실행할 때예요.",
+    rev: "능력은 충분한데 힘이 여기저기 흩어져 있어요. 여러 개를 벌이기보다 하나에 집중해 보세요." },
+  { n: "II", ko: "여사제", en: "The High Priestess", key: "직감 · 비밀 · 내 마음",
+    up: "눈에 보이는 것보다 내 느낌이 더 정확할 수 있어요. 조용히 마음의 소리를 들어 보세요.",
+    rev: "내 마음을 모른 척하고 있진 않나요? 남의 말보다 내 느낌을 한 번 더 믿어 보세요." },
+  { n: "III", ko: "여황제", en: "The Empress", key: "풍요 · 만들기 · 돌봄",
+    up: "무언가가 자라나고 열매를 맺는 시기예요. 무언가를 만들거나 누군가를 돌보는 일에 좋은 기운이 있어요.",
+    rev: "남을 챙기느라 정작 나를 놓치고 있을 수 있어요. 나에게도 여유를 주세요." },
+  { n: "IV", ko: "황제", en: "The Emperor", key: "질서 · 책임 · 리더십",
+    up: "계획을 세우고 틀을 잡을 때예요. 내가 중심을 잡으면 일이 안정적으로 굴러가요.",
+    rev: "너무 고집을 부리거나 다 통제하려 하면 오히려 꼬여요. 힘을 조금 빼 보세요." },
+  { n: "V", ko: "교황", en: "The Hierophant", key: "배움 · 조언 · 전통",
+    up: "믿을 만한 선생님이나 선배의 조언이 도움이 돼요. 이미 검증된 방법을 따라가는 게 좋아요.",
+    rev: "정해진 규칙이 답답하게 느껴질 수 있어요. 내 방식대로 해 봐도 괜찮아요." },
+  { n: "VI", ko: "연인", en: "The Lovers", key: "선택 · 관계 · 조화",
+    up: "중요한 선택을 하거나, 마음이 잘 통하는 사람을 만나는 때예요. 진심이 가는 쪽을 골라 보세요.",
+    rev: "마음과 행동이 따로 놀고 있어요. 관계나 선택에서 솔직해질 필요가 있어요." },
+  { n: "VII", ko: "전차", en: "The Chariot", key: "전진 · 의지 · 승리",
+    up: "밀고 나가면 이기는 때예요. 목표를 정했다면 흔들리지 말고 달려 보세요!",
+    rev: "속도만 내다가 방향을 잃을 수 있어요. 잠깐 멈추고 방향부터 다시 잡아 보세요." },
+  { n: "VIII", ko: "힘", en: "Strength", key: "용기 · 참을성 · 부드러운 힘",
+    up: "억지로 밀어붙이기보다 부드럽게 다룰 때 진짜 힘이 나와요. 생각보다 훨씬 강한 사람이에요.",
+    rev: "자신감이 조금 떨어져 있어요. 작은 성공부터 하나씩 쌓으면서 힘을 되찾아 보세요." },
+  { n: "IX", ko: "은둔자", en: "The Hermit", key: "혼자만의 시간 · 돌아보기 · 탐구",
+    up: "잠깐 혼자 생각을 정리할 시간이 필요해요. 답은 바깥보다 내 안에 있어요.",
+    rev: "너무 혼자 끌어안고 있진 않나요? 가끔은 주변 사람에게 털어놔도 괜찮아요." },
+  { n: "X", ko: "운명의 수레바퀴", en: "Wheel of Fortune", key: "전환점 · 행운 · 흐름",
+    up: "흐름이 바뀌는 타이밍이에요. 좋은 기회가 찾아올 수 있으니 눈을 크게 뜨고 있어 보세요.",
+    rev: "잠깐 운이 안 따르는 것 같아도 흐름은 계속 바뀌어요. 지금은 버티는 때예요." },
+  { n: "XI", ko: "정의", en: "Justice", key: "균형 · 공정함 · 결과",
+    up: "한 만큼 돌아오는 때예요. 공정하게, 있는 그대로 판단하면 좋은 결과가 나와요.",
+    rev: "어딘가 균형이 깨져 있어요. 한쪽으로 치우친 판단은 아닌지 다시 살펴보세요." },
+  { n: "XII", ko: "매달린 사람", en: "The Hanged Man", key: "멈춤 · 다르게 보기 · 기다림",
+    up: "지금은 잠시 멈춰서 다르게 바라볼 때예요. 거꾸로 보면 새로운 게 보여요.",
+    rev: "괜히 버티면서 시간만 흘려보내고 있을 수 있어요. 이제는 결정을 내려 보세요." },
+  { n: "XIII", ko: "죽음", en: "Death", key: "끝과 새 시작 · 변화 · 정리",
+    up: "이름과 달리 무서운 카드가 아니에요! 하나가 끝나야 새로운 게 시작돼요. 정리할 건 정리해 보세요.",
+    rev: "바뀌어야 하는 걸 알면서도 붙잡고 있어요. 놓아줘야 다음으로 갈 수 있어요." },
+  { n: "XIV", ko: "절제", en: "Temperance", key: "균형 · 맞춰 가기 · 꾸준함",
+    up: "적당히, 꾸준히가 정답이에요. 여러 가지를 잘 섞으면 좋은 결과가 나와요.",
+    rev: "너무 많이 하거나 너무 적게 하는 쪽으로 쏠려 있어요. 속도 조절이 필요해요." },
+  { n: "XV", ko: "악마", en: "The Devil", key: "유혹 · 집착 · 습관",
+    up: "끊기 어려운 유혹이나 습관에 묶여 있을 수 있어요. 무엇이 나를 붙잡고 있는지 살펴보세요.",
+    rev: "드디어 묶여 있던 게 풀리고 있어요. 나쁜 습관에서 벗어날 기회예요." },
+  { n: "XVI", ko: "탑", en: "The Tower", key: "갑작스러운 변화 · 깨달음",
+    up: "생각지 못한 변화가 올 수 있어요. 흔들려도 그 덕분에 더 튼튼하게 다시 세울 수 있어요.",
+    rev: "피하고 싶던 변화가 천천히 다가오고 있어요. 미루기보다 마주하는 게 덜 힘들어요." },
+  { n: "XVII", ko: "별", en: "The Star", key: "희망 · 회복 · 영감",
+    up: "희망이 보이는 카드예요! 지친 마음이 회복되고 좋은 아이디어가 찾아와요.",
+    rev: "자신감이 조금 떨어져 있어요. 작은 희망이라도 놓지 말고 쉬어 가세요." },
+  { n: "XVIII", ko: "달", en: "The Moon", key: "불안 · 헷갈림 · 상상",
+    up: "아직 확실하지 않은 게 많아요. 불안할 수 있지만, 너무 앞서서 걱정하지는 마세요.",
+    rev: "헷갈리던 게 조금씩 또렷해지고 있어요. 오해가 풀리는 시기예요." },
+  { n: "XIX", ko: "태양", en: "The Sun", key: "성공 · 기쁨 · 활력",
+    up: "가장 밝은 카드예요! 일이 잘 풀리고 기분 좋은 일이 생길 거예요.",
+    rev: "좋은 기운은 있는데 살짝 흐려요. 조금만 더 힘내면 다시 햇살이 비쳐요." },
+  { n: "XX", ko: "심판", en: "Judgement", key: "다시 일어서기 · 새 결심",
+    up: "다시 일어설 때예요. 지난 경험을 돌아보고 새로운 결심을 해 보세요.",
+    rev: "자꾸 나 자신을 탓하고 있진 않나요? 지나간 일은 배우는 데만 쓰세요." },
+  { n: "XXI", ko: "세계", en: "The World", key: "완성 · 성취 · 마무리",
+    up: "한 단계를 멋지게 마무리하는 카드예요. 노력이 결실을 맺고, 다음 무대로 넘어가요.",
+    rev: "거의 다 왔는데 마무리가 남아 있어요. 끝까지 조금만 더 힘내세요." },
+];
+
+// 마이너 아르카나 56장: 4개 무늬 × 14장
+// [키워드, 똑바로 나왔을 때, 거꾸로 나왔을 때] 순서. 에이스 → 2 … 10 → 시종 → 기사 → 여왕 → 왕
+const SUITS = [
+  { id: "wands", ko: "완드", en: "Wands", color: "#b8582a", theme: "열정 · 일 · 도전", cards: [
+    ["새 열정 · 아이디어", "하고 싶은 일이 번쩍 떠오르는 때예요. 아이디어가 생기면 바로 시작해 보세요.", "의욕은 있는데 시작이 잘 안 돼요. 작은 것부터 해서 불씨를 키워 보세요."],
+    ["계획 · 결정", "더 넓은 곳을 바라보며 계획을 세우는 때예요. 어디로 갈지 정해 보세요.", "계획만 세우고 출발을 못 하고 있어요. 익숙한 곳을 떠나는 게 두려운 건 아닐까요?"],
+    ["넓어짐 · 기다림", "뿌려 둔 씨앗이 돌아오기 시작해요. 시야를 넓히면 기회가 보여요.", "기대보다 결과가 늦게 와요. 조급해하지 말고 계획을 점검해 보세요."],
+    ["축하 · 안정", "축하할 일이 생기는 카드예요. 함께하는 사람들과 기쁨을 나눠 보세요.", "겉으로는 괜찮아 보여도 속은 불안해요. 주변과의 관계를 한 번 다져 보세요."],
+    ["경쟁 · 부딪힘", "의견이 부딪히고 경쟁이 생겨요. 건강한 경쟁이라면 오히려 성장할 수 있어요.", "쓸데없는 다툼은 피하는 게 좋아요. 갈등을 키우지 말고 정리해 보세요."],
+    ["승리 · 인정", "노력을 인정받고 박수 받는 때예요. 자신 있게 앞으로 나아가세요.", "인정받지 못해 서운할 수 있어요. 남의 평가보다 내 성장에 집중해 보세요."],
+    ["지키기 · 소신", "내 자리를 지켜야 할 때예요. 내 생각을 믿고 버티면 이겨요.", "버티는 게 너무 지쳐요. 모든 싸움을 다 할 필요는 없어요."],
+    ["빠른 진행 · 소식", "일이 빠르게 진행되고 반가운 소식이 와요. 흐름을 타 보세요.", "일이 늦어지거나 너무 서두르고 있어요. 속도를 조절해 보세요."],
+    ["끈기 · 조심", "거의 다 왔어요. 지쳐도 조금만 더 버티면 돼요.", "너무 경계하거나 지쳐 있어요. 쉬어 가는 것도 방법이에요."],
+    ["부담 · 책임", "짊어진 게 너무 많아요. 꼭 필요한 것만 남기고 나눠 보세요.", "짐을 내려놓을 때예요. 도움을 요청해도 괜찮아요."],
+    ["호기심 · 새 소식", "새로운 걸 배우고 싶은 마음이 커요. 가벼운 도전을 해 보세요.", "시작은 신나는데 끝까지 가기가 어려워요. 하나만 제대로 해 보세요."],
+    ["모험 · 밀어붙이는 힘", "에너지가 넘쳐요! 과감하게 도전하기 좋은 때예요.", "급하게 달리다가 부딪힐 수 있어요. 계획 없이 뛰어들지는 마세요."],
+    ["자신감 · 매력", "나만의 매력과 자신감이 빛나는 때예요. 당당하게 나서 보세요.", "자신감이 흔들리거나 질투가 생길 수 있어요. 나를 남과 비교하지 마세요."],
+    ["리더십 · 큰 그림", "큰 그림을 그리고 사람들을 이끌 때예요. 내 생각을 믿어 보세요.", "너무 앞서가거나 고집을 부릴 수 있어요. 다른 사람 이야기도 들어 보세요."],
+  ]},
+  { id: "cups", ko: "컵", en: "Cups", color: "#2d6aa3", theme: "감정 · 관계 · 사랑", cards: [
+    ["새 감정 · 사랑", "마음이 따뜻해지는 새로운 감정이 시작돼요. 마음을 열어 보세요.", "감정을 꾹 누르고 있어요. 내 마음을 솔직하게 들여다보세요."],
+    ["연결 · 짝꿍", "마음이 통하는 사람과 이어져요. 좋은 짝이나 동료가 생겨요.", "관계가 살짝 어긋나 있어요. 대화로 맞춰 가 보세요."],
+    ["우정 · 축하", "친구들과 즐거운 시간을 보내는 때예요. 함께 기뻐하세요.", "노는 데 너무 빠지거나 사람 관계에 피로가 쌓였어요. 적당히 쉬어 가세요."],
+    ["지루함 · 시큰둥", "지금 가진 것에 시큰둥해요. 눈앞에 온 새 기회를 놓치지 마세요.", "무기력에서 벗어나는 중이에요. 새로운 것에 다시 관심이 생겨요."],
+    ["상실 · 아쉬움", "잃은 것 때문에 마음이 아파요. 하지만 아직 남아 있는 것도 있어요.", "슬픔에서 조금씩 회복하고 있어요. 다시 일어날 수 있어요."],
+    ["추억 · 순수한 마음", "옛 추억이나 오랜 인연이 힘이 돼요. 순수했던 마음을 떠올려 보세요.", "과거에 너무 머물러 있어요. 지금 이 순간을 바라보세요."],
+    ["상상 · 너무 많은 선택지", "선택지가 너무 많아서 헷갈려요. 현실적인 것부터 골라 보세요.", "막연한 꿈에서 깨어나 현실이 보이기 시작해요."],
+    ["떠남 · 새 길", "더 이상 마음이 가지 않는 것에서 떠날 때예요. 더 의미 있는 걸 찾아가세요.", "떠날지 말지 망설이고 있어요. 진짜 원하는 게 무엇인지 생각해 보세요."],
+    ["소원 성취 · 만족", "바라던 일이 이루어지는 '소원 카드'예요. 마음껏 기뻐하세요.", "겉으로는 만족스러운데 속은 허전해요. 진짜 원하는 걸 다시 살펴보세요."],
+    ["행복 · 화목", "가족이나 소중한 사람들과 행복한 때예요. 마음이 가득 차요.", "가까운 관계에 작은 틈이 있어요. 서로 마음을 확인해 보세요."],
+    ["감성 · 설렘", "설레는 소식이나 새로운 영감이 찾아와요. 무언가를 만들기 좋아요.", "기분이 오르락내리락해요. 너무 예민하게 받아들이지 마세요."],
+    ["낭만 · 제안", "로맨틱한 제안이나 반가운 초대가 올 수 있어요.", "말은 달콤한데 행동이 따라오지 않아요. 기대를 조금 낮춰 보세요."],
+    ["공감 · 배려", "다른 사람 마음을 잘 알아주는 때예요. 그 따뜻함이 큰 힘이 돼요.", "남의 감정까지 떠안아서 지쳤어요. 내 마음부터 챙기세요."],
+    ["차분함 · 너그러움", "감정에 휘둘리지 않고 차분하게 상황을 받아들일 수 있어요.", "감정을 억누르거나 기분에 따라 움직이고 있어요. 균형을 찾아보세요."],
+  ]},
+  { id: "swords", ko: "소드", en: "Swords", color: "#4f5d78", theme: "생각 · 판단 · 갈등", cards: [
+    ["또렷함 · 진실", "머릿속이 맑아지고 답이 또렷해져요. 결정을 내려 보세요.", "생각이 엉켜 있어요. 정보를 더 모은 다음에 판단하세요."],
+    ["망설임 · 제자리", "결정을 미루고 있어요. 피하지 말고 문제를 마주해 보세요.", "미뤄 둔 결정이 한꺼번에 터질 수 있어요. 이제는 정해야 해요."],
+    ["상처 · 슬픔", "마음 아픈 일이 있을 수 있어요. 아픈 건 아프다고 인정해도 괜찮아요.", "상처가 아물어 가고 있어요. 천천히 털어 내세요."],
+    ["휴식 · 회복", "잠깐 멈추고 쉬어야 할 때예요. 쉬는 것도 준비예요.", "쉬어야 하는데 못 쉬고 있어요. 너무 지치지 않게 조심하세요."],
+    ["다툼 · 씁쓸한 승리", "이겨도 남는 게 없는 싸움일 수 있어요. 꼭 이겨야 하는 일인지 생각해 보세요.", "다툼을 끝내고 화해할 기회가 와요."],
+    ["떠나기 · 나아짐", "힘든 곳에서 벗어나 더 나은 곳으로 가고 있어요.", "떠나고 싶은데 발이 안 떨어져요. 아직 정리할 게 남아 있어요."],
+    ["꾀 · 눈치", "정면으로 부딪히기보다 머리를 쓰는 게 나아요. 단, 정직하게요.", "숨기던 게 드러날 수 있어요. 솔직한 게 가장 안전해요."],
+    ["갇힌 느낌 · 답답함", "갇혀 있다고 느끼지만 사실 나갈 길이 있어요. 생각을 바꿔 보세요.", "스스로 묶었던 끈이 풀리고 있어요. 자유로워지는 중이에요."],
+    ["걱정 · 잠 못 드는 밤", "걱정이 꼬리에 꼬리를 물어요. 실제 상황은 생각보다 덜 무서워요.", "걱정이 조금씩 줄어들고 있어요. 누군가에게 털어놔 보세요."],
+    ["바닥 · 끝", "힘든 일은 여기가 끝이에요. 이제 올라갈 일만 남았어요.", "힘든 시기에서 회복하는 중이에요. 다시 일어설 수 있어요."],
+    ["호기심 · 살펴보기", "궁금한 게 많고 배우는 게 빨라요. 정보를 잘 모아 보세요.", "말이 앞서거나 뒷말에 휘말릴 수 있어요. 말을 조심하세요."],
+    ["돌진 · 솔직한 말", "생각한 걸 빠르게 밀어붙여요. 추진력이 최고예요.", "너무 날카롭게 말하거나 서두를 수 있어요. 한 박자 쉬어 가세요."],
+    ["냉철함 · 독립", "감정보다 논리로 정확하게 판단할 때예요.", "너무 차갑게 보일 수 있어요. 부드러움도 조금 더해 보세요."],
+    ["판단력 · 원칙", "공정하고 논리적인 판단이 빛나요. 원칙대로 가세요.", "원칙만 내세우다가 사람을 놓칠 수 있어요."],
+  ]},
+  { id: "pentacles", ko: "펜타클", en: "Pentacles", color: "#4a7d36", theme: "돈 · 현실 · 실력", cards: [
+    ["새 기회 · 돈", "돈이나 일과 관련된 좋은 기회가 와요. 꽉 잡으세요.", "기회를 놓치거나 계획이 허술해요. 기초부터 다져 보세요."],
+    ["균형 · 여러 일 동시에", "여러 일을 잘 해내고 있어요. 무엇부터 할지만 정하면 돼요.", "너무 많은 걸 한꺼번에 하려고 해요. 하나는 내려놓으세요."],
+    ["협업 · 실력", "팀워크가 빛나는 때예요. 각자의 실력을 모으면 좋은 결과가 나와요.", "손발이 잘 안 맞아요. 역할을 다시 나눠 보세요."],
+    ["저축 · 지키기", "가진 것을 잘 지키고 아끼는 때예요.", "너무 꽉 쥐고 있어요. 쓸 때는 쓰고 나눌 때는 나누세요."],
+    ["어려움 · 부족함", "돈이나 마음이 힘든 시기예요. 혼자 버티지 말고 도움을 찾아보세요.", "어려움에서 벗어나는 중이에요. 도움의 손길이 와요."],
+    ["나눔 · 도움", "주고받는 게 잘 되는 때예요. 도움을 주거나 받을 수 있어요.", "주고받는 균형이 깨졌어요. 한쪽만 손해 보고 있진 않나요?"],
+    ["기다림 · 중간 점검", "노력한 만큼 자라고 있어요. 중간 점검을 하고 조금 더 기다리세요.", "노력에 비해 결과가 더뎌요. 방법을 바꿀지 고민해 보세요."],
+    ["연습 · 성실", "꾸준히 연습하면 실력이 쑥쑥 늘어요. 장인 정신이 필요해요!", "대충 하거나 반복에 지쳤어요. 왜 하는지 다시 떠올려 보세요."],
+    ["여유 · 스스로 이룬 것", "내 힘으로 이룬 것을 즐기는 때예요. 여유를 누리세요.", "겉으로만 여유로워 보여요. 진짜로 홀로 서려면 준비가 더 필요해요."],
+    ["풍요 · 든든한 바탕", "오래 쌓아 온 것이 든든한 바탕이 돼요. 가족과 함께 안정돼요.", "돈 문제나 가족 문제로 흔들릴 수 있어요. 길게 보고 가세요."],
+    ["배움 · 성실한 시작", "새로 배우고 싶은 게 생겨요. 차근차근 공부하기 좋아요.", "배우고 싶은데 집중이 안 돼요. 목표를 작게 쪼개 보세요."],
+    ["꾸준함 · 책임", "느려도 확실하게 가요. 결국 꾸준함이 이겨요.", "너무 느리거나 지루해서 멈췄어요. 작은 변화를 줘 보세요."],
+    ["살림 · 실속", "현실적으로 잘 챙기고 돌보는 때예요. 생활이 안정돼요.", "일과 생활의 균형이 깨졌어요. 나를 위한 시간도 챙기세요."],
+    ["성공 · 안정", "현실적인 성공과 안정을 이루는 카드예요. 믿음직해요.", "돈이나 성과에만 매달릴 수 있어요. 정말 중요한 게 무엇인지 보세요."],
+  ]},
+];
+const RANK_N  = ["ACE", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "PAGE", "KNIGHT", "QUEEN", "KING"];
+const RANK_KO = ["에이스", "2", "3", "4", "5", "6", "7", "8", "9", "10", "시종", "기사", "여왕", "왕"];
+const RANK_EN = ["Ace", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Page", "Knight", "Queen", "King"];
+
+// =====================================================================
+// 2. 카드 그림 (SVG 선 그림, 100 x 100 칸 기준)
+// =====================================================================
+const R = (cx, cy, r1, r2, n, onlyTop = false) => Array.from({ length: n }, (_, i) => {
+  const a = (i / n) * Math.PI * 2;
+  if (onlyTop && Math.sin(a) > -0.05) return "";
+  const f = v => v.toFixed(1);
+  return `<line x1="${f(cx + r1 * Math.cos(a))}" y1="${f(cy + r1 * Math.sin(a))}" x2="${f(cx + r2 * Math.cos(a))}" y2="${f(cy + r2 * Math.sin(a))}"/>`;
+}).join("");
+const S = (cx, cy, big, small, n = 5, rot = -Math.PI / 2) => {
+  const pts = Array.from({ length: n * 2 }, (_, i) => {
+    const r = i % 2 ? small : big, a = rot + (i * Math.PI) / n;
+    return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
+  });
+  return `<polygon points="${pts.join(" ")}"/>`;
+};
+const INF = (y) => `<path d="M50 ${y} C42 ${y - 8} 32 ${y - 6} 32 ${y} C32 ${y + 6} 42 ${y + 8} 50 ${y} C58 ${y - 8} 68 ${y - 6} 68 ${y} C68 ${y + 6} 58 ${y + 8} 50 ${y}Z"/>`;
+
+const MAJOR_ART = [
+  `<circle cx="72" cy="24" r="8"/>${R(72, 24, 11, 16, 12)}<path d="M8 88 H56 L66 74 H92"/><line x1="22" y1="44" x2="44" y2="78"/><circle cx="20" cy="40" r="6"/><circle cx="34" cy="68" r="3"/>${[0, 1, 2, 3, 4].map(i => `<circle cx="${(34 + 6 * Math.cos(i * 1.257)).toFixed(1)}" cy="${(68 + 6 * Math.sin(i * 1.257)).toFixed(1)}" r="3.5"/>`).join("")}${S(40, 20, 4, 1.6)}`,
+  `${INF(20)}<line x1="50" y1="34" x2="50" y2="72"/><circle cx="50" cy="32" r="3"/><circle cx="50" cy="74" r="3"/><line x1="16" y1="86" x2="84" y2="86"/><path d="M20 70 H34 L31 82 H23Z"/><circle cx="72" cy="78" r="7"/>${S(72, 78, 5, 2)}`,
+  `<rect x="12" y="22" width="12" height="66"/><rect x="76" y="22" width="12" height="66"/><line x1="10" y1="22" x2="26" y2="22"/><line x1="74" y1="22" x2="90" y2="22"/><path d="M56 32 A20 20 0 1 0 56 72 A24 24 0 0 1 56 32Z"/>${S(50, 16, 5, 2)}<line x1="30" y1="86" x2="70" y2="86"/>`,
+  `<circle cx="50" cy="44" r="14"/><line x1="50" y1="58" x2="50" y2="86"/><line x1="40" y1="74" x2="60" y2="74"/>${[[30, 24], [40, 17], [50, 14], [60, 17], [70, 24]].map(([x, y]) => S(x, y, 4, 1.6)).join("")}<path d="M18 88 Q22 70 20 52"/><path d="M82 88 Q78 70 80 52"/>${[56, 64, 72].map(y => `<ellipse cx="16" cy="${y}" rx="3" ry="5"/><ellipse cx="84" cy="${y}" rx="3" ry="5"/>`).join("")}`,
+  `<path d="M30 42 L34 22 L43 34 L50 16 L57 34 L66 22 L70 42Z"/><rect x="30" y="42" width="40" height="7"/><path d="M28 88 V58 H72 V88 M28 72 H72"/><path d="M28 58 C14 56 14 70 22 70 C26 70 26 64 22 64"/><path d="M72 58 C86 56 86 70 78 70 C74 70 74 64 78 64"/>`,
+  `${[28, -28].map(d => `<g transform="rotate(${d} 50 56)"><circle cx="50" cy="22" r="8"/><circle cx="50" cy="22" r="3"/><line x1="50" y1="30" x2="50" y2="88"/><path d="M50 78 H58 M50 84 H58"/></g>`).join("")}${S(50, 56, 4, 1.6)}`,
+  `<circle cx="50" cy="18" r="6"/>${R(50, 18, 9, 13, 12)}<path d="M50 74 C28 60 30 40 41 40 C46 40 50 46 50 46 C50 46 54 40 59 40 C70 40 72 60 50 74Z"/><circle cx="16" cy="56" r="5"/><path d="M16 61 L9 88 H23Z"/><circle cx="84" cy="56" r="5"/><path d="M84 61 L77 88 H91Z"/>`,
+  `<path d="M20 40 Q50 22 80 40"/>${[[36, 32], [50, 29], [64, 32]].map(([x, y]) => S(x, y, 3.5, 1.4)).join("")}<line x1="24" y1="38" x2="24" y2="54"/><line x1="76" y1="38" x2="76" y2="54"/><rect x="20" y="54" width="60" height="20"/>${S(50, 64, 6, 2.4)}<circle cx="32" cy="80" r="8"/>${R(32, 80, 0, 8, 6)}<circle cx="68" cy="80" r="8"/>${R(68, 80, 0, 8, 6)}`,
+  `${INF(18)}${S(50, 58, 26, 17, 14)}<circle cx="50" cy="58" r="13"/><circle cx="45" cy="55" r="1.5"/><circle cx="55" cy="55" r="1.5"/><path d="M46 63 Q50 66 54 63"/>`,
+  `<line x1="44" y1="24" x2="44" y2="34"/><path d="M34 40 H54 L50 34 H38Z"/><rect x="34" y="40" width="20" height="24"/>${S(44, 52, 7, 2.6, 6)}<line x1="70" y1="16" x2="70" y2="88"/><path d="M8 88 L26 70 L36 80 L50 66 L92 88"/>`,
+  `<circle cx="50" cy="52" r="30"/><circle cx="50" cy="52" r="20"/><circle cx="50" cy="52" r="5"/>${R(50, 52, 5, 30, 8)}${[[14, 14], [86, 14], [14, 90], [86, 90]].map(([x, y]) => S(x, y, 4, 1.6)).join("")}`,
+  `<circle cx="50" cy="18" r="3"/><line x1="50" y1="21" x2="50" y2="86"/><line x1="20" y1="30" x2="80" y2="30"/><path d="M20 30 L12 54 M20 30 L28 54 M80 30 L72 54 M80 30 L88 54"/><path d="M10 54 Q20 66 30 54Z"/><path d="M70 54 Q80 66 90 54Z"/><line x1="36" y1="86" x2="64" y2="86"/>`,
+  `<path d="M16 16 H84 M22 16 V88 M78 16 V88"/><line x1="50" y1="16" x2="50" y2="28"/><path d="M50 28 V50 M50 34 L60 42 L50 48"/><line x1="50" y1="50" x2="50" y2="64"/><path d="M42 54 L50 62 L58 54"/><circle cx="50" cy="72" r="7"/><circle cx="50" cy="72" r="12" stroke-dasharray="2 3"/>`,
+  `<rect x="12" y="50" width="12" height="36"/><rect x="76" y="50" width="12" height="36"/><line x1="6" y1="86" x2="94" y2="86"/><path d="M34 86 A16 16 0 0 1 66 86"/>${R(50, 86, 20, 28, 14, true)}${[0, 1, 2, 3, 4].map(i => `<circle cx="${(50 + 6 * Math.cos(i * 1.257 - 1.57)).toFixed(1)}" cy="${(30 + 6 * Math.sin(i * 1.257 - 1.57)).toFixed(1)}" r="4"/>`).join("")}<circle cx="50" cy="30" r="3"/>`,
+  `<circle cx="50" cy="16" r="5"/>${R(50, 16, 8, 12, 10)}<path d="M14 36 H34 L31 54 H17Z"/><path d="M66 62 H86 L83 80 H69Z"/><path d="M32 38 Q62 30 72 62" stroke-dasharray="3 3"/><path d="M50 72 L40 88 H60Z"/>`,
+  `<path d="M26 18 Q32 48 50 48 Q68 48 74 18"/>${S(50, 34, 10, 4, 5, Math.PI / 2)}<rect x="40" y="62" width="20" height="26"/>${[[24, 66], [30, 74], [76, 66], [70, 74]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="4"/>`).join("")}<path d="M36 78 L40 74 M64 78 L60 74"/>`,
+  `<path d="M38 88 V38 H62 V88"/><path d="M34 38 L38 28 L44 32 L50 22 L56 32 L62 26 L66 38Z"/><rect x="45" y="50" width="10" height="12"/><rect x="45" y="70" width="10" height="12"/><path d="M84 8 L66 30 H76 L60 52"/>${[[24, 40], [20, 56], [78, 64], [82, 78]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2"/>`).join("")}`,
+  `${S(50, 40, 24, 8, 8)}${[[18, 20], [82, 20], [16, 54], [84, 54], [30, 68], [70, 68]].map(([x, y]) => S(x, y, 4, 1.6)).join("")}<path d="M10 84 q10-7 20 0 t20 0 t20 0 t20 0"/>`,
+  `<circle cx="50" cy="32" r="15"/><path d="M54 18 A13 13 0 0 1 54 46 A16 16 0 0 0 54 18Z"/>${R(50, 32, 18, 23, 16)}<rect x="10" y="56" width="10" height="32"/><rect x="80" y="56" width="10" height="32"/><path d="M50 90 Q38 78 52 70 Q62 62 50 56"/>${[[34, 54], [66, 54], [42, 62]].map(([x, y]) => `<path d="M${x} ${y - 4} Q${x + 3} ${y} ${x} ${y + 2} Q${x - 3} ${y} ${x} ${y - 4}Z"/>`).join("")}`,
+  `<circle cx="50" cy="40" r="16"/>${R(50, 40, 20, 31, 16)}<line x1="8" y1="88" x2="92" y2="88"/>${[22, 78].map(x => `${S(x, 76, 9, 4.5, 10)}<circle cx="${x}" cy="76" r="3"/><line x1="${x}" y1="85" x2="${x}" y2="88"/>`).join("")}`,
+  `${R(14, 14, 6, 22, 10)}<path d="M20 24 L56 48 M17 28 L53 52"/><path d="M56 44 L68 42 L60 58Z"/><rect x="34" y="34" width="12" height="10"/><path d="M40 34 V44 M34 39 H46"/><rect x="14" y="74" width="24" height="12"/><rect x="62" y="74" width="24" height="12"/><line x1="8" y1="88" x2="92" y2="88"/>`,
+  `<ellipse cx="50" cy="52" rx="22" ry="32"/><ellipse cx="50" cy="52" rx="27" ry="37" stroke-dasharray="4 3"/><path d="M44 12 L56 20 M56 12 L44 20 M44 84 L56 92 M56 84 L44 92"/>${S(50, 52, 9, 3.6)}${[[12, 12], [88, 12], [12, 92], [88, 92]].map(([x, y]) => S(x, y, 5, 2)).join("")}`,
+];
+const MAJOR_COLORS = ["#4a7bb7", "#b5513a", "#3b4fa0", "#4f8a4a", "#a33b3b", "#8a5a2b", "#c0567a", "#4d6a9c",
+  "#c27b2c", "#4b4a7a", "#7a4fa0", "#3f7d82", "#2f6b70", "#5b3d78", "#4a8cb0", "#6b2236",
+  "#3a2f5e", "#2d5fa8", "#384b8a", "#d18a1f", "#7a6aa8", "#3d8a6b"];
+
+// 마이너 카드 무늬 (0,0 중심, 크기 약 ±12)
+const SUIT_ICON = {
+  wands: `<line x1="0" y1="-12" x2="0" y2="12"/><ellipse cx="-3.5" cy="-7" rx="1.8" ry="3.4" transform="rotate(-35 -3.5 -7)"/><ellipse cx="3.5" cy="-2" rx="1.8" ry="3.4" transform="rotate(35 3.5 -2)"/><ellipse cx="-3.5" cy="3" rx="1.8" ry="3.4" transform="rotate(-35 -3.5 3)"/>`,
+  cups: `<path d="M-8 -10 H8 Q8 2 0 3 Q-8 2 -8 -10Z"/><line x1="0" y1="3" x2="0" y2="9"/><line x1="-5" y1="10" x2="5" y2="10"/>`,
+  swords: `<path d="M-2 5 L-2 -9 L0 -12 L2 -9 L2 5Z"/><line x1="-6" y1="5" x2="6" y2="5"/><line x1="0" y1="5" x2="0" y2="10"/><circle cx="0" cy="11.5" r="1.5"/>`,
+  pentacles: `<circle r="10"/>${S(0, 0, 7.5, 3)}`,
+};
+const icon = (suit, x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" stroke-width="${(2 / k).toFixed(2)}">${SUIT_ICON[suit]}</g>`;
+// 숫자 카드에서 무늬가 놓이는 자리
+const PIPS = {
+  2: [[50, 28], [50, 72]],
+  3: [[50, 20], [50, 50], [50, 80]],
+  4: [[32, 30], [68, 30], [32, 70], [68, 70]],
+  5: [[32, 26], [68, 26], [50, 50], [32, 74], [68, 74]],
+  6: [[32, 22], [68, 22], [32, 50], [68, 50], [32, 78], [68, 78]],
+  7: [[32, 20], [68, 20], [50, 35], [32, 50], [68, 50], [32, 80], [68, 80]],
+  8: [[32, 18], [68, 18], [50, 33], [32, 48], [68, 48], [50, 63], [32, 80], [68, 80]],
+  9: [[30, 18], [70, 18], [30, 40], [70, 40], [50, 50], [30, 60], [70, 60], [30, 82], [70, 82]],
+  10: [[30, 16], [70, 16], [50, 28], [30, 40], [70, 40], [30, 60], [70, 60], [50, 72], [30, 84], [70, 84]],
+};
+// 궁정 카드(시종·기사·여왕·왕) 머리 위 상징
+const COURT_TOP = [
+  S(50, 18, 7, 2.8),                                                                  // 시종: 작은 별
+  `<path d="M42 7 H58 V17 Q58 25 50 28 Q42 25 42 17Z"/><line x1="50" y1="10" x2="50" y2="24"/>`, // 기사: 방패
+  `<path d="M38 27 L40 12 L46 20 L50 9 L54 20 L60 12 L62 27Z"/><circle cx="50" cy="20" r="2"/>`, // 여왕: 왕관
+  `<path d="M34 27 L36 10 L42 20 L46 7 L50 18 L54 7 L58 20 L64 10 L66 27Z"/><line x1="34" y1="27" x2="66" y2="27"/>`, // 왕: 큰 왕관
+];
+function minorArt(suit, rank) {
+  if (rank === 0) return `${R(50, 50, 30, 40, 16)}<circle cx="50" cy="50" r="28" stroke-dasharray="2 4"/>${icon(suit, 50, 50, 2.3)}`;
+  if (rank <= 9) {
+    const k = rank <= 4 ? 1.35 : rank <= 8 ? 1.1 : 0.95;
+    return PIPS[rank + 1].map(([x, y]) => icon(suit, x, y, k)).join("");
+  }
+  return `${COURT_TOP[rank - 10]}${icon(suit, 50, 62, 2)}`;
+}
+
+// 카드 뒷면 무늬
+const BACK_SVG = `<svg viewBox="0 0 100 160" class="back-art" aria-hidden="true">
+  <rect x="6" y="6" width="88" height="148" rx="6"/>
+  <rect x="11" y="11" width="78" height="138" rx="4" stroke-dasharray="2 3"/>
+  <circle cx="50" cy="80" r="14"/>${R(50, 80, 17, 24, 16)}
+  <path d="M50 46 A34 34 0 1 0 50 114"/>
+  <circle cx="50" cy="80" r="34" stroke-dasharray="1 4"/>
+  ${S(50, 26, 6, 2.4, 4)}${S(50, 134, 6, 2.4, 4)}
+  ${[[22, 22], [78, 22], [22, 138], [78, 138]].map(([x, y]) => S(x, y, 3, 1.2)).join("")}
+</svg>`;
+
+// 78장 한 줄로 합치기 (id = 0~77)
+const CARDS = [
+  ...MAJOR.map((c, i) => ({ ...c, id: i, major: true, art: MAJOR_ART[i], color: MAJOR_COLORS[i] })),
+  ...SUITS.flatMap((s, si) => s.cards.map(([key, up, rev], r) => ({
+    id: 22 + si * 14 + r, major: false, suit: s.id,
+    n: RANK_N[r], ko: `${s.ko} ${RANK_KO[r]}`, en: `${RANK_EN[r]} of ${s.en}`,
+    key, up, rev, art: minorArt(s.id, r), color: s.color, suitTheme: s.theme,
+  }))),
+];
+
+// =====================================================================
+// 3. 배치 (주제별로 몇 장, 각 자리 이름)
+// =====================================================================
+const SPREADS = {
+  one:    { name: "한 장",    icon: "🌙", topic: "한 장 메시지", hint: "오늘의 메시지",  positions: ["메시지"] },
+  three:  { name: "흐름 3장", icon: "⏳", topic: "흐름 보기 (과거·현재·미래)", hint: "과거 · 현재 · 미래", positions: ["과거", "현재", "미래"] },
+  love:   { name: "연애",     icon: "💞", topic: "연애", hint: "마음 · 관계 4장", positions: ["나의 마음", "상대의 마음", "우리 관계", "조언"] },
+  career: { name: "진로 · 일", icon: "💼", topic: "진로 · 일", hint: "상황 · 걸림돌 4장", positions: ["지금 상황", "걸림돌", "도움이 될 것", "앞으로"] },
+  choice: { name: "선택",     icon: "⚖️", topic: "선택 (A냐 B냐)", hint: "A냐 B냐 3장",   positions: ["A를 고르면", "B를 고르면", "조언"] },
+  money:  { name: "돈",       icon: "💰", topic: "돈", hint: "흐름 · 조언 3장", positions: ["지금 돈 흐름", "조심할 것", "조언"] },
+  daily:  { name: "오늘의 카드", icon: "☀️", topic: "오늘의 카드", hint: "", positions: ["오늘의 카드"] },
+};
+
+// =====================================================================
+// 4. 화면 공통 도구
+// =====================================================================
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const prettyDate = iso => { const d = new Date(iso); return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+
+// claude.ai 기능 꺼내기 (로컬 파일에서는 null)
+const cap = name => (window.claude && window.claude.use) ? window.claude.use(name).catch(() => null) : Promise.resolve(null);
+
+// 브라우저 저장소 (막혀 있어도 안 터지게)
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+
+// 별 배경
+for (let i = 0; i < 80; i++) {
+  const s = document.createElement("div");
+  s.className = "star";
+  const size = Math.random() * 2 + 1;
+  Object.assign(s.style, { width: size + "px", height: size + "px", left: Math.random() * 100 + "%", top: Math.random() * 100 + "%", animationDelay: Math.random() * 3 + "s" });
+  $("stars").appendChild(s);
+}
+
+function faceHTML(card, reversed) {
+  return `<div class="face front ${reversed ? "reversed" : ""}" style="--c:${card.color}">
+    <div class="front-content">
+      <div class="numeral">${card.n}</div>
+      <div class="art-circle"><svg viewBox="0 0 100 100" class="art" aria-hidden="true">${card.art}</svg></div>
+      <div class="banner"><div class="card-name">${card.ko}</div><div class="card-en">${card.en}</div></div>
+    </div></div>`;
+}
+function cardHTML(card, reversed, flipped) {
+  return `<div class="card ${flipped ? "flipped" : ""}" aria-label="${flipped ? card.ko : "뒤집힌 카드"}">
+    <div class="card-inner"><div class="face back">${BACK_SVG}</div>${faceHTML(card, reversed)}</div></div>`;
+}
+
+function showView(id) {
+  ["draw", "pick", "daily", "result", "dex", "journal"].forEach(v => $("view-" + v).hidden = v !== id);
+  const tab = id === "pick" ? "draw" : id === "result" ? (current?.spread === "daily" ? "daily" : "draw") : id;
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.view === tab)));
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  const v = t.dataset.view;
+  if (v === "journal") renderJournal();
+  if (v === "dex") renderDex();
+  if (v === "daily") { $("dailyDate").textContent = today().replace(/-/g, ". ") + "."; renderStreak(); }
+  showView(v);
+});
+
+// =====================================================================
+// 4-2. 효과음: 파일 없이 브라우저에서 바로 소리를 만들어요 (기본은 꺼짐)
+// =====================================================================
+const sfx = {
+  on: store.get("tarot-sound", false), ctx: null,
+  init() {
+    if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; this.ctx = new AC(); }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+    return this.ctx;
+  },
+  // 짧은 '쉭' 소리: 잡음을 필터로 깎아서 카드 스치는 소리처럼
+  noise(dur, freq, vol, when = 0, sweepTo) {
+    const c = this.ctx, t = c.currentTime + when;
+    const buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length);
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = buf; f.type = "bandpass"; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(freq, t);
+    if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f).connect(g).connect(c.destination); src.start(t); src.stop(t + dur);
+  },
+  // 맑은 '띵' 소리
+  tone(freq, dur, vol, when = 0, type = "sine") {
+    const c = this.ctx, t = c.currentTime + when, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+  },
+  play(name) {
+    if (!this.on || !this.init()) return;
+    try {
+      if (name === "riffle") this.noise(0.06, 2800 + Math.random() * 1200, 0.05);
+      if (name === "spread") for (let i = 0; i < 6; i++) this.noise(0.05, 2400 + i * 150, 0.04, i * 0.045);
+      if (name === "tick") this.tone(1046, 0.12, 0.06, 0, "triangle");
+      if (name === "flip") { this.noise(0.18, 900, 0.08, 0, 3500); this.tone(784, 0.35, 0.04, 0.08); }
+      if (name === "chime") [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 1.2, 0.045, 0.25 + i * 0.12, "triangle"));
+    } catch {}
+  },
+};
+function renderSoundBtn() {
+  const b = $("soundBtn");
+  b.textContent = sfx.on ? "🔊 소리 켬" : "🔇 소리 끔";
+  b.setAttribute("aria-pressed", String(sfx.on));
+}
+$("soundBtn").onclick = () => {
+  sfx.on = !sfx.on;
+  store.set("tarot-sound", sfx.on);
+  renderSoundBtn();
+  if (sfx.on) sfx.play("tick");
+};
+renderSoundBtn();
+
+// =====================================================================
+// 5. 타로 보기: 배치·묶음 고르기 → 섞기 → 고르기
+// =====================================================================
+let spreadKey = "one", deckKind = "major", current = null, picks = [];
+
+$("spreadChips").innerHTML = Object.entries(SPREADS).filter(([k]) => k !== "daily").map(([k, s]) =>
+  `<button class="chip" id="spread-${k}" data-spread="${k}" aria-pressed="${k === spreadKey}">${s.icon} ${s.name}<small>${s.hint}</small></button>`).join("");
+document.querySelectorAll("[data-spread]").forEach(b => b.onclick = () => {
+  spreadKey = b.dataset.spread;
+  document.querySelectorAll("[data-spread]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+});
+document.querySelectorAll("[data-deck]").forEach(b => b.onclick = () => {
+  deckKind = b.dataset.deck;
+  document.querySelectorAll("[data-deck]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+});
+
+// 피셔-예이츠 셔플: 뒤에서부터 하나씩 아무 자리랑 바꾸기
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// 섞는 동안 0.15초마다 진짜로 다시 섞고, "그만 섞기"를 누른 순간의 순서로 카드를 펼쳐요
+let shuffleTimer = null, deckOrder = [];
+$("shuffleStage").innerHTML = Array.from({ length: 6 }, () => `<div class="sh-card">${BACK_SVG}</div>`).join("");
+$("startBtn").onclick = () => {
+  picks = [];
+  const pool = deckKind === "full" ? CARDS : CARDS.filter(c => c.major);
+  let times = 0;
+  deckOrder = shuffle(pool);
+  clearInterval(shuffleTimer);
+  shuffleTimer = setInterval(() => {
+    if ($("view-pick").hidden) { clearInterval(shuffleTimer); return; }
+    deckOrder = shuffle(deckOrder);
+    times++;
+    sfx.play("riffle");
+    $("shuffleCount").textContent = `${times}번 섞었어요`;
+  }, 150);
+  $("shuffleCount").textContent = "";
+  $("shuffleStage").classList.add("shuffling");
+  $("shuffleWrap").hidden = false;
+  $("pickWrap").hidden = true;
+  showView("pick");
+};
+$("quickBtn").onclick = () => {
+  picks = [];
+  clearInterval(shuffleTimer);
+  deckOrder = shuffle(deckKind === "full" ? CARDS : CARDS.filter(c => c.major));
+  $("shuffleWrap").hidden = true;
+  $("pickWrap").hidden = false;
+  layDeck();
+  showView("pick");
+  sfx.play("spread");
+};
+$("stopBtn").onclick = () => {
+  clearInterval(shuffleTimer);
+  $("shuffleStage").classList.remove("shuffling");
+  $("shuffleWrap").hidden = true;
+  $("pickWrap").hidden = false;
+  layDeck();
+  sfx.play("spread");
+};
+function layDeck() {
+  const need = SPREADS[spreadKey].positions.length;
+  const deckEl = $("deck");
+  deckEl.className = "deck" + (deckKind === "full" ? " full" : "");
+  deckEl.innerHTML = "";
+  deckOrder.forEach(card => {
+    const el = document.createElement("button");
+    el.className = "pick";
+    el.setAttribute("aria-label", "카드 고르기");
+    el.innerHTML = BACK_SVG;
+    el.onclick = () => {
+      const at = picks.findIndex(p => p.el === el);
+      if (at >= 0) {
+        // 이미 고른 카드를 한 번 더 누르면 취소
+        picks.splice(at, 1);
+        el.classList.remove("chosen");
+        el.removeAttribute("data-order");
+        el.setAttribute("aria-label", "카드 고르기");
+      } else {
+        if (picks.length >= need) return;
+        el.classList.add("chosen");
+        picks.push({ card, reversed: Math.random() < 0.5, el });   // 실제 타로처럼 반반 확률로 거꾸로
+      }
+      sfx.play("tick");
+      // 남은 카드 번호를 고른 순서대로 다시 매겨요 (1번 = 첫 번째 자리)
+      picks.forEach((p, i) => {
+        p.el.dataset.order = i + 1;
+        p.el.setAttribute("aria-label", `${i + 1}번째로 고른 카드 (한 번 더 누르면 취소)`);
+      });
+      updateRemain();
+    };
+    deckEl.appendChild(el);
+  });
+  updateRemain();
+}
+function updateRemain() {
+  const need = SPREADS[spreadKey].positions.length;
+  $("remain").textContent = need - picks.length;
+  $("revealBtn").disabled = picks.length < need;
+}
+$("revealBtn").onclick = () => {
+  current = { spread: spreadKey, question: $("question").value.trim(), picks, ai: "", at: new Date().toISOString() };
+  showResult();
+};
+
+// =====================================================================
+// 6. 오늘의 카드: 날짜 + 이 브라우저 고유값으로 하루 한 장 고정
+// =====================================================================
+function hash(str) { let h = 2166136261; for (const ch of str) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+$("dailyBtn").onclick = () => {
+  let salt = store.get("tarot-salt", null);
+  if (!salt) { salt = Math.random().toString(36).slice(2); store.set("tarot-salt", salt); }
+  const h = hash(today() + salt);
+  current = { spread: "daily", question: "", picks: [{ card: CARDS[h % 78], reversed: (h >>> 8) % 10 < 5 }], ai: "", at: new Date().toISOString() };
+  showResult();
+  const r = current;
+  progress.touchDaily().then(s => {
+    if (current !== r) return;
+    const line = $("streakLine");
+    line.innerHTML = `🔥 <b>${s.count}일 연속</b> 오늘의 카드${s.fresh && STREAK_MSG[s.count] ? `<br><span class="streak-msg">"${STREAK_MSG[s.count]}" — 월하</span>` : ""}`;
+    line.hidden = false;
+  });
+};
+$("dailyDate").textContent = today().replace(/-/g, ". ") + ".";
+
+// =====================================================================
+// 7. 결과 화면
+// =====================================================================
+function showResult() {
+  const sp = SPREADS[current.spread];
+  $("questionShow").textContent = current.question ? `“${current.question}”` : (current.spread === "daily" ? today().replace(/-/g, ". ") + "." : "");
+  const row = $("resultRow");
+  row.className = "result-row" + (current.picks.length >= 4 ? " many" : current.picks.length === 1 ? " single" : "");
+  row.innerHTML = "";
+  $("reading").innerHTML = "";
+  current.topic = detectTopic(current);
+  $("afterAll").hidden = true;
+  $("streakLine").hidden = true;
+  $("tapHint").hidden = false;
+  $("status").textContent = "";
+  $("memo").value = "";
+  $("saveBtn").disabled = false;
+  let flipped = 0;
+  current.picks.forEach((p, i) => {
+    const slot = document.createElement("div");
+    slot.className = "slot";
+    slot.innerHTML = `<div class="slot-label">${sp.positions[i]}</div>${cardHTML(p.card, p.reversed, false)}`;
+    const cardEl = slot.querySelector(".card");
+    cardEl.setAttribute("role", "button");
+    cardEl.tabIndex = 0;
+    const flip = () => {
+      if (cardEl.classList.contains("flipped")) return;
+      cardEl.classList.add("flipped");
+      sfx.play("flip");
+      cardEl.setAttribute("aria-label", p.card.ko);
+      addReading(p, sp.positions[i]);
+      if (++flipped === current.picks.length) finish();
+    };
+    cardEl.onclick = flip;
+    cardEl.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } };
+    row.appendChild(slot);
+  });
+  showView("result");
+}
+
+function addReading(p, position) {
+  const item = document.createElement("div");
+  item.className = "reading-item";
+  const kind = p.card.major ? "큰 흐름을 보여 주는 메이저 카드" : `${p.card.suitTheme.split(" · ").slice(0, 2).join("·")}에 관한 카드`;
+  item.innerHTML = `<h3>${position} · ${p.card.ko}<span class="badge ${p.reversed ? "rev" : "up"}">${p.reversed ? "거꾸로 (역방향)" : "똑바로 (정방향)"}</span></h3>
+    <p class="keywords">키워드: ${p.card.key} · ${kind}</p>
+    <p class="dir-hint">${p.reversed
+      ? "🔄 카드가 <b>거꾸로</b> 나왔어요. 카드의 뜻이 약해지거나 막혀 있다는 신호예요."
+      : "⬆️ 카드가 <b>똑바로</b> 나왔어요. 카드의 뜻이 그대로 잘 흘러간다는 의미예요."}</p>
+    <p>${p.reversed ? p.card.rev : p.card.up}</p>
+    <p class="q-link">💬 ${current.question ? "질문에 비추어 보면" : "지금 상황에 비추어 보면"} · ${questionLine(p, position, current.topic || "general")}</p>`;
+  $("reading").appendChild(item);
+}
+
+// 총평 첫 문장: 똑바로/거꾸로 개수가 아니라 카드가 실제로 가진 기운(밝음/무거움)으로 판을 읽어요
+function moodLine(picksArr) {
+  const n = picksArr.length, ups = picksArr.filter(p => !p.reversed).length, majors = picksArr.filter(p => p.card.major).length;
+  const tones = picksArr.map(cardTone), bright = tones.filter(t => t > 0.2).length, heavy = tones.filter(t => t < -0.2).length;
+  let mood = `똑바로 ${ups}장, 거꾸로 ${n - ups}장이 나왔어요. `;
+  mood += bright === n ? "카드가 모두 밝은 기운이에요. 30년을 봐도 이런 판은 반가워요. 흐름이 좋으니 지금처럼 쭉 가세요 🌟"
+    : heavy === 0 ? "무거운 카드 없이 대체로 순조로운 판이에요. 지금 방향을 믿고 가셔도 좋아요."
+    : bright > heavy ? "밝은 카드가 더 많지만 마음에 걸리는 카드도 섞여 있어요. 그 한두 장만 잘 살피면 돼요."
+    : bright === heavy ? "밝은 카드와 무거운 카드가 비슷하게 섞여 있어요. 좋은 기운과 막힌 부분이 함께 있는 판이라, 어느 쪽에 힘을 줄지가 중요해요."
+    : bright >= 1 ? "무거운 기운의 카드가 많은 판이에요. 지금은 조금 힘든 시기일 수 있어요. 하지만 이런 판일수록 밝은 카드에 실마리가 숨어 있답니다."
+    : "카드가 모두 무거운 쪽이에요. 겁낼 판은 아니에요. 지금은 잠깐 쉬어 가라는 뜻이니, 무리하지 말고 천천히 가세요.";
+  if (majors >= 2 && n >= 3) mood += " 큰 흐름을 뜻하는 메이저 카드도 여러 장 나왔어요. 지금 고민이 꽤 중요한 시기라는 뜻이에요.";
+  return mood;
+}
+
+// 타로 마스터의 읽는 법: 카드 한 장 한 장보다 '조합'을 봐요
+function masterSigns(picksArr, positions) {
+  const signs = [], n = picksArr.length;
+  const SUIT_SIGN = {
+    wands: "지금 고민의 중심은 '열정과 일'이에요. 생각보다 행동으로 풀리는 문제예요.",
+    cups: "지금 고민의 중심은 '마음과 관계'예요. 머리보다 감정을 먼저 살펴보세요.",
+    swords: "지금 고민의 중심은 '생각과 걱정'이에요. 걱정이 실제보다 크게 느껴지고 있을 수 있어요.",
+    pentacles: "지금 고민의 중심은 '돈과 현실'이에요. 막연한 기대보다 구체적인 계획이 답이에요.",
+  };
+  const majors = picksArr.filter(p => p.card.major).length;
+  if (n >= 3 && majors >= Math.ceil(n / 2)) signs.push(`메이저 카드가 ${majors}장이나 나왔어요. 작은 일이 아니라 인생의 방향과 닿아 있는 흐름이에요.`);
+  if (n >= 3 && majors === 0) signs.push("메이저 카드가 한 장도 없어요. 큰 운명보다는 내 선택과 노력으로 충분히 바꿀 수 있는 일이라는 뜻이에요.");
+  const suitCount = {};
+  picksArr.forEach(p => { if (p.card.suit) suitCount[p.card.suit] = (suitCount[p.card.suit] || 0) + 1; });
+  Object.entries(suitCount).forEach(([s, c]) => {
+    if (c >= 2) signs.push(`${SUITS.find(x => x.id === s).ko} 카드가 ${c}장 나왔어요. ${SUIT_SIGN[s]}`);
+  });
+  if (picksArr.some(p => p.card.n === "ACE")) signs.push("에이스가 보이네요. 에이스는 '씨앗'이에요. 새로운 시작의 기회가 들어와 있어요.");
+  const courts = picksArr.filter(p => ["PAGE", "KNIGHT", "QUEEN", "KING"].includes(p.card.n)).length;
+  if (courts) signs.push(`사람 카드(시종·기사·여왕·왕)가 ${courts}장 나왔어요. 이 일에는 주변 사람이나, 그 카드 같은 태도가 열쇠가 돼요.`);
+  if (n >= 3) {
+    const last = picksArr[n - 1];
+    const lt = cardTone(last);
+    signs.push(lt > 0.2
+      ? `마지막 '${positions[n - 1]}' 자리에 밝은 기운의 카드가 나왔어요. 끝이 좋은 흐름이에요.`
+      : lt < -0.2
+      ? `마지막 '${positions[n - 1]}' 자리 카드가 무거운 쪽이에요. 결과가 정해진 게 아니라 아직 바꿀 여지가 있다는 뜻이니, 조언을 꼭 실천해 보세요.`
+      : `마지막 '${positions[n - 1]}' 자리 카드는 좋다 나쁘다보다 '잠깐 멈춤'에 가까워요. 서두르지 말고 흐름을 지켜보세요.`);
+  }
+  return signs;
+}
+
+// =====================================================================
+// 7-2. 질문에 답하기: 주제(연애·일·돈·전반)에 맞춰 카드 뜻을 질문 쪽으로 풀어 줘요
+// =====================================================================
+// 주제를 따로 안 고르면 질문 글에서 낱말을 보고 짐작해요
+function detectTopic(r) {
+  if (["love", "career", "money"].includes(r.spread)) return r.spread;
+  const q = r.question || "";
+  if (/연애|썸|남친|여친|남자친구|여자친구|애인|고백|짝사랑|재회|헤어|이별|좋아하는|연락|소개팅|결혼|사귀|그 사람|그사람|데이트|마음을/.test(q)) return "love";
+  if (/돈|월급|용돈|지출|저축|투자|주식|코인|대출|빚|수입|부업|적금|재테크|생활비|알바비|월세/.test(q)) return "money";
+  if (/취업|취직|회사|직장|진로|공모전|시험|면접|합격|공부|프로젝트|발표|이직|퇴사|창업|사업|과제|자격증|부트캠프|팀플|일이|업무|알바/.test(q)) return "career";
+  return "general";
+}
+const TOPIC_LENS = {
+  general: {
+    wands: ["행동할수록 풀리는 일이에요. 망설이기보다 먼저 움직여 보세요.", "의욕은 있는데 힘이 흩어져 있어요. 한 가지에 집중해야 풀려요."],
+    cups: ["마음이 편안해지는 쪽으로 흘러가요. 내 감정을 믿어도 괜찮아요.", "마음이 아직 정리가 안 됐어요. 감정을 먼저 들여다봐야 답이 보여요."],
+    swords: ["차분히 따져 보면 길이 보이는 일이에요. 머리를 쓰면 풀려요.", "걱정이 실제보다 커져 있어요. 생각을 줄이고 확실한 것부터 보세요."],
+    pentacles: ["차근차근 쌓이는 흐름이에요. 꾸준히 하면 결과가 따라와요.", "현실적인 준비가 조금 부족해요. 계획과 시간, 돈을 다시 점검해 보세요."],
+  },
+  love: {
+    wands: ["끌림과 설렘이 있어요. 먼저 다가가면 반응이 올 가능성이 커요.", "마음은 있는데 표현이 엇갈려요. 너무 밀어붙이지도, 너무 재지도 마세요."],
+    cups: ["마음이 잘 통하는 흐름이에요. 솔직한 감정 표현이 관계를 깊게 해요.", "감정이 엇갈리거나 서운함이 쌓여 있어요. 마음을 차분히 이야기해 보세요."],
+    swords: ["솔직한 대화가 필요해요. 오해를 풀면 관계가 한결 가벼워져요.", "말 한마디에 상처받기 쉬운 때예요. 혼자 짐작하지 말고 직접 물어보세요."],
+    pentacles: ["천천히 하지만 단단하게 쌓이는 관계예요. 꾸준한 표현이 믿음을 줘요.", "시간, 거리, 돈 같은 현실 문제가 관계에 부담이 되고 있어요."],
+  },
+  career: {
+    wands: ["도전하면 결과가 따라오는 흐름이에요. 적극적으로 나서 보세요.", "일이 많아 지치거나 방향이 흔들리고 있어요. 우선순위부터 정해 보세요."],
+    cups: ["함께하는 사람들과 분위기가 좋아요. 협력이 좋은 결과로 이어져요.", "일에 대한 마음이 지쳐 있어요. 왜 시작했는지 다시 떠올려 보세요."],
+    swords: ["꼼꼼한 분석과 판단이 빛나는 때예요. 준비한 만큼 결과가 달라져요.", "걱정과 경쟁 스트레스가 커요. 남과 비교하지 말고 내 할 일에 집중하세요."],
+    pentacles: ["노력한 만큼 실력과 결과가 쌓여요. 성실함이 인정받는 흐름이에요.", "결과가 늦게 나타나요. 조급해하지 말고 기본기를 다져 보세요."],
+  },
+  money: {
+    wands: ["적극적으로 움직이면 수입의 기회가 생겨요.", "충동적인 지출이나 무리한 도전을 조심하세요."],
+    cups: ["마음이 편해지는 돈 흐름이에요. 사람을 통해 도움이 올 수 있어요.", "기분에 따라 쓰는 돈이 새고 있을 수 있어요."],
+    swords: ["꼼꼼히 계산하면 손해를 막을 수 있어요. 계약과 숫자를 잘 확인하세요.", "돈 걱정이 실제보다 크게 느껴지고 있어요. 지출을 적어 보면 마음이 놓여요."],
+    pentacles: ["돈이 차곡차곡 쌓이는 흐름이에요. 저축과 계획이 잘 맞아요.", "새는 돈이 있어요. 매달 나가는 돈부터 점검해 보세요."],
+  },
+};
+// 자리마다 질문을 어떤 눈으로 보는지
+const POS_LENS = {
+  "메시지": "질문에 대한 카드의 대답은요,", "오늘의 카드": "오늘 하루는요,",
+  "과거": "이 고민이 시작된 배경을 보면,", "현재": "지금 질문의 상황은요,", "미래": "이대로 가면 앞으로는,",
+  "나의 마음": "내 마음을 보면,", "상대의 마음": "상대의 마음을 보면,", "우리 관계": "두 사람의 관계는요,", "조언": "그래서 월하의 조언은요,",
+  "지금 상황": "지금 상황은요,", "도움이 될 것": "도움이 되는 쪽은요,", "앞으로": "앞으로는,",
+  "A를 고르면": "A를 고르면,", "B를 고르면": "B를 고르면,", "지금 돈 흐름": "지금 돈 흐름은요,",
+};
+const CAUTION_POS = ["걸림돌", "조심할 것"];   // 이 자리는 거꾸로 나오면 오히려 좋은 신호예요
+const groupOf = c => c.major ? "major" : c.suit;
+const keyWords = c => c.key.split(" · ").map(k => `'${k}'`).join(", ");
+function questionLine(p, position, topic) {
+  const lens = TOPIC_LENS[topic][groupOf(p.card)];
+  if (CAUTION_POS.includes(position)) {
+    return p.reversed
+      ? `조심할 건 ${keyWords(p.card)} 쪽인데, 카드가 거꾸로라 그 걸림돌이 약해지고 있어요. 생각보다 쉽게 넘을 수 있어요.`
+      : `조심할 건 ${keyWords(p.card)} 쪽이에요. 이 기운이 지나치면 발목을 잡을 수 있으니 미리 살펴 두세요.`;
+  }
+  // 메이저 카드는 카드마다 뜻이 많이 달라서, 카드 키워드를 주제에 그대로 얹어요
+  // 문장의 밝고 어두움은 '똑바로/거꾸로'가 아니라 카드가 실제로 가진 기운으로 정해요 (탑이 똑바로면 무거운 쪽)
+  const bright = cardTone(p) > 0;
+  const body = p.card.major
+    ? `${keyWords(p.card)}의 기운이 ${TOPIC_NOUN[topic]}에 ${p.reversed ? (baseTone(p.card) < 0 ? "점점 약해지고 있어요" : "막힌 채로 남아 있어요") : "강하게 들어와 있어요"}. ${MAJOR_TAIL[topic][bright ? 0 : 1]}`
+    : lens[bright ? 0 : 1];
+  return `${POS_LENS[position] || `'${position}' 자리를 보면,`} ${body}`;
+}
+const TOPIC_NOUN = { general: "지금 고민", love: "이 관계", career: "일과 진로", money: "돈 흐름" };
+const MAJOR_TAIL = {
+  general: ["이 흐름을 받아들이면 생각보다 큰 변화가 생길 수 있어요.", "억지로 밀어붙이기보다 막힌 이유부터 살펴보세요."],
+  love: ["이 흐름을 받아들이면 관계가 한 단계 달라질 수 있어요.", "서두르면 엇갈릴 수 있으니 속도를 조금 늦춰 보세요."],
+  career: ["이 흐름을 타면 일에서 중요한 전환점이 올 수 있어요.", "지금은 큰 결정보다 준비를 다지는 쪽이 좋아요."],
+  money: ["이 흐름을 잘 쓰면 돈 문제에서 좋은 변화가 생길 수 있어요.", "돈 문제에서 큰 결정은 잠시 미루는 게 좋아요."],
+};
+// 카드 점수: 똑바로 +, 거꾸로 −, 메이저는 무게 1.5배, 조심 자리는 반대로
+// 카드마다 원래 가진 기운: + 는 밝은 카드, − 는 무거운 카드 (실제 타로에서 읽는 방식 기준)
+const MAJOR_TONE = [0.5, 1, 0.5, 1, 0.5, 0.5, 1, 1, 1, 0, 1, 0.5, -0.3, -0.5, 0.5, -1, -1.5, 1.5, -0.8, 1.5, 0.5, 1.5];
+//                  바보 마법사 여사제 여황제 황제 교황 연인 전차 힘 은둔자 수레바퀴 정의 매달린 죽음 절제 악마 탑 별 달 태양 심판 세계
+const MINOR_TONE = {
+  //         A   2    3    4    5    6    7    8    9    10   시종 기사 여왕 왕
+  wands:     [1, 0.3, 0.7, 1,  -0.5, 1,   0,   0.7, -0.3, -0.7, 0.5, 0.3, 0.7, 0.7],
+  cups:      [1, 1,   1,   -0.3, -1, 0.5, -0.5, -0.5, 1.2, 1.2, 0.5, 0.5, 0.7, 0.5],
+  swords:    [0.5, -0.3, -1.2, 0, -1, 0,  -0.7, -1, -1.2, -1.5, 0, 0, 0.3, 0.3],
+  pentacles: [1, 0.3, 0.7, 0,  -1,  0.7, 0,   0.7, 1,   1.2, 0.5, 0.5, 0.7, 0.7],
+};
+const RANK_IDX = c => RANK_N.indexOf(c.n);
+const baseTone = c => c.major ? MAJOR_TONE[c.id] : MINOR_TONE[c.suit][RANK_IDX(c)];
+// 거꾸로 나오면: 밝은 카드는 막히고(−), 무거운 카드는 그 무게가 풀려 가요(조금 +)
+function cardTone(p) {
+  const t = baseTone(p.card);
+  if (!p.reversed) return t;
+  return t > 0 ? -0.6 * t - 0.3 : -0.4 * t;
+}
+function cardScore(p, position) {
+  const w = p.card.major ? 1.5 : 1;
+  let s = cardTone(p) * w;
+  if (CAUTION_POS.includes(position)) s = -s * 0.6;   // 조심 자리는 반대로: 무거운 카드가 약해지면 좋은 신호
+  return { s, w };
+}
+const VERDICT = {
+  general: ["전체적으로 좋은 쪽으로 기울어 있어요. 지금 생각하시는 방향대로 가도 괜찮아 보여요.",
+            "좋은 기운과 막힌 부분이 섞여 있어요. 결과는 아직 정해지지 않았고, 어떻게 움직이느냐에 달려 있어요.",
+            "지금 당장은 쉽지 않은 흐름이에요. 서두르기보다 준비하고 기다릴 때예요."],
+  love:    ["마음이 이어질 가능성이 보여요. 너무 재지 말고 진심을 보여 주세요.",
+            "가능성은 있지만 아직 확신하기는 일러요. 서로의 속도를 맞추는 게 관건이에요.",
+            "지금은 관계가 쉽게 풀리지는 않는 흐름이에요. 조급해하기보다 내 마음부터 돌보세요."],
+  career:  ["노력한 만큼 결과가 따라오는 흐름이에요. 좋은 소식을 기대해도 좋아요.",
+            "기회는 있지만 준비가 조금 더 필요해요. 부족한 부분을 채우면 결과가 달라져요.",
+            "지금은 결과가 바로 나오기 어려운 때예요. 실력을 다지면서 다음 기회를 준비하세요."],
+  money:   ["돈 흐름이 안정되는 쪽이에요. 지금처럼 계획적으로 쓰면 괜찮아요.",
+            "들어오는 것도 있지만 새는 것도 있어요. 지출 관리가 결과를 가를 거예요.",
+            "당분간은 아끼는 게 좋아요. 큰 지출이나 투자는 미뤄 두세요."],
+};
+function answerHTML(r) {
+  const sp = SPREADS[r.spread], topic = r.topic || "general", pos = sp.positions;
+  const lines = [];
+  lines.push(r.question
+    ? `<p class="answer-q">“${esc(r.question)}”</p>`
+    : `<p class="answer-q">${r.spread === "daily" ? "오늘 하루를 위한 카드예요." : "질문 없이 보셨으니, 요즘 생활 전반으로 읽어 드릴게요."}</p>`);
+  if (r.spread === "choice") {
+    const a = cardScore(r.picks[0], pos[0]).s, b = cardScore(r.picks[1], pos[1]).s;
+    lines.push(`<p class="verdict">${Math.abs(a - b) < 0.6
+      ? "⚖️ 두 길이 거의 비슷해요. 어느 쪽이 정답이라기보다, 아래 조언 카드처럼 마음가짐이 결과를 정해요."
+      : `⚖️ <b>${a > b ? "A" : "B"}</b> 쪽이 더 순조로워 보여요. ${a > b ? "B" : "A"} 쪽은 ${(a > b ? r.picks[1] : r.picks[0]).reversed ? "막힌 부분이 있어서" : "좋지만 상대적으로"} 조금 더 힘이 들 수 있어요.`}</p>`);
+  } else {
+    let s = 0, w = 0;
+    r.picks.forEach((p, i) => { const x = cardScore(p, pos[i]); s += x.s; w += x.w; });
+    // 기준선은 2만 번씩 뽑아 보고 맞췄어요: 좋음 약 35~40% / 반반 약 35~40% / 쉽지 않음 약 20~27%
+    const [hi, lo] = r.picks.length === 1 ? [0.4, -0.65] : [0.1, -0.35];
+    const ratio = s / w, level = ratio >= hi ? 0 : ratio >= lo ? 1 : 2;
+    lines.push(`<p class="verdict">${["🌕", "🌗", "🌑"][level]} ${VERDICT[topic][level]}</p>`);
+  }
+  // 핵심 한마디: 조언 → 도움 → 미래 → 마지막 카드 순서로 찾아요
+  const ki = ["조언", "도움이 될 것", "미래", "앞으로"].map(k => pos.indexOf(k)).find(i => i >= 0) ?? r.picks.length - 1;
+  const kp = r.picks[ki];
+  // 밝은 카드/무거운 카드 × 똑바로/거꾸로 네 경우를 나눠서 말해요 (악마가 거꾸로면 '벗어나는 중'이에요)
+  const heavyCard = baseTone(kp.card) < 0, where = `'${pos[ki]}' 자리의 ${kp.card.ko} 카드`;
+  lines.push(`<p class="answer-key">👉 ${kp.reversed
+    ? (heavyCard
+      ? `${where}가 거꾸로 나왔어요. ${keyWords(kp.card)}에서 조금씩 벗어나고 있다는 신호예요. 그 흐름을 이어 가세요.`
+      : `${where}가 거꾸로 나왔어요. 지금 부족한 부분: ${keyWords(kp.card)}. 이걸 채우는 게 먼저예요.`)
+    : (heavyCard
+      ? `조심할 단어: ${keyWords(kp.card)}. ${where}가 알려 주는 경고예요. 이 기운에 휩쓸리지 않게 마음을 단단히 잡아 보세요.`
+      : `지금 붙잡을 단어: ${keyWords(kp.card)}. ${where}가 알려 주는 방향이에요.`)}</p>`);
+  lines.push(`<p class="answer-note">카드는 정답이 아니라 힌트예요. 마지막 결정은 꼭 스스로 해 주세요.</p>`);
+  return lines.join("");
+}
+
+// 일기에 남길 '월하의 답' (글자만): 판정 한 줄 + 핵심 한마디
+function answerParts(r) {
+  const box = document.createElement("div");
+  box.innerHTML = answerHTML(r);
+  return { verdict: box.querySelector(".verdict")?.textContent || "", key: box.querySelector(".answer-key")?.textContent || "" };
+}
+// 이 기능 전에 저장한 일기는 카드 기록으로 답을 다시 만들어서 보여 줘요
+function entryAnswerHTML(e) {
+  let a = e.answer;
+  if (!a || !a.verdict) {
+    const picks = (e.cards || []).filter(([id]) => CARDS[id]).map(([id, rev]) => ({ card: CARDS[id], reversed: !!rev }));
+    if (!picks.length || !SPREADS[e.spread]) return "";
+    const r = { spread: e.spread, question: e.question || "", picks };
+    r.topic = detectTopic(r);
+    a = answerParts(r);
+  }
+  return `<div class="entry-answer"><span class="q-label">월하의 답</span><div><p>${esc(a.verdict)}</p>${a.key ? `<p class="entry-answer-key">${esc(a.key)}</p>` : ""}</div></div>`;
+}
+
+function finish() {
+  $("tapHint").hidden = true;
+  const n = current.picks.length, signs = masterSigns(current.picks, SPREADS[current.spread].positions);
+  const ans = document.createElement("div");
+  ans.className = "reading-item answer";
+  ans.innerHTML = `<h3>🌙 ${current.question ? "질문에 대한 월하의 답" : current.spread === "daily" ? "오늘 하루, 월하의 답" : "월하의 답"}</h3>${answerHTML(current)}`;
+  setTimeout(() => { $("reading").appendChild(ans); ans.scrollIntoView({ behavior: "smooth", block: "center" }); }, 250);
+  if (n >= 3 || signs.length) {
+    const item = document.createElement("div");
+    item.className = "reading-item summary";
+    item.innerHTML = `<h3>🔮 월하 선생의 총평</h3>
+      ${n >= 3 ? `<p>${moodLine(current.picks)}</p>` : ""}
+      ${signs.length ? `<p class="sign" style="margin-top:8px">카드 조합에서 보이는 것</p><ul>${signs.map(s => `<li>${s}</li>`).join("")}</ul>` : ""}`;
+    setTimeout(() => $("reading").appendChild(item), 300);
+  }
+  setTimeout(() => { $("afterAll").hidden = false; }, 500);
+  sfx.play("chime");
+  const r = current;
+  progress.addSeen(r.picks.map(p => p.card.id)).then(fresh => {
+    if (fresh && current === r && !$("status").textContent) $("status").textContent = `✨ 처음 만난 카드 ${fresh}장이 카드 도감에 모였어요!`;
+  });
+}
+
+$("againBtn").onclick = () => {
+  if (current?.spread === "daily") { showView("daily"); return; }
+  $("question").value = "";
+  showView("draw");
+};
+
+// =====================================================================
+// 9. 타로 일기 (claude.ai: 내 계정에만 비공개 저장 / 로컬: 이 브라우저에 저장)
+// =====================================================================
+const journal = {
+  backend: null,
+  async init() {
+    if (this.backend) return this.backend;
+    const [db, user] = await Promise.all([cap("db"), cap("user")]);
+    const uid = user ? await user.id().catch(() => null) : null;
+    this.backend = (db && uid)
+      ? { kind: "db", col: db.collection("data/users/" + uid), prog: db.doc(`data/users/${uid}/meta/tarot/progress`) }
+      : { kind: "local" };
+    return this.backend;
+  },
+  async list() {
+    const b = await this.init();
+    if (b.kind === "local") return store.get("tarot-journal", []);
+    const snap = await Promise.race([
+      b.col.orderBy("at", "desc").limit(200).get(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 10000)),
+    ]);
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  async add(entry) {
+    const b = await this.init();
+    if (b.kind === "local") {
+      const all = store.get("tarot-journal", []);
+      const id = Date.now().toString(36);
+      all.unshift({ id, ...entry });
+      if (!store.set("tarot-journal", all)) throw new Error("storage");
+      return id;
+    }
+    const ref = await b.col.add(entry);
+    return ref.id;
+  },
+  async update(id, patch) {
+    const b = await this.init();
+    if (b.kind === "local") { store.set("tarot-journal", store.get("tarot-journal", []).map(e => e.id === id ? { ...e, ...patch } : e)); return; }
+    await b.col.doc(id).update(patch);
+  },
+  async remove(id) {
+    const b = await this.init();
+    if (b.kind === "local") { store.set("tarot-journal", store.get("tarot-journal", []).filter(e => e.id !== id)); return; }
+    await b.col.doc(id).delete();
+  },
+};
+
+$("saveBtn").onclick = async () => {
+  const btn = $("saveBtn"); btn.disabled = true;
+  $("status").textContent = "저장하고 있어요…";
+  try {
+    const r = current;
+    r.savedId = await journal.add({
+      at: r.at, spread: r.spread, question: r.question,
+      cards: r.picks.map(p => [p.card.id, p.reversed ? 1 : 0]),
+      answer: answerParts(r),
+      memo: $("memo").value.trim(),
+    });
+    $("status").textContent = "📔 일기에 저장했어요! 위의 '타로 일기' 탭에서 볼 수 있어요.";
+  } catch {
+    $("status").textContent = "저장이 안 됐어요. 잠시 뒤에 다시 눌러 주세요.";
+    btn.disabled = false;
+  }
+};
+
+async function renderJournal() {
+  const box = $("journal");
+  box.innerHTML = `<p class="empty">일기를 불러오고 있어요…</p>`;
+  const b = await journal.init();
+  $("journalNote").textContent = b.kind === "db"
+    ? "🔒 내 계정에만 저장돼요. 이 페이지를 공유해도 다른 사람은 내 일기를 볼 수 없어요."
+    : "이 브라우저에만 저장돼요. 다른 기기에서는 보이지 않아요.";
+  let list;
+  try { list = await journal.list(); }
+  catch { $("stats").hidden = true; box.innerHTML = `<p class="empty">일기를 불러오지 못했어요. 탭을 다시 눌러 주세요.</p>`; return; }
+  renderStats(list);
+  journalCache = list;
+  $("journalTools").hidden = !list.length;
+  if (!list.length) {
+    box.innerHTML = `<p class="empty">아직 저장한 타로가 없어요.<br>카드를 뽑고 결과 화면에서 <b>📔 일기에 저장</b>을 눌러 보세요!</p>`;
+    return;
+  }
+  renderMonthSel(list);
+  renderEntries();
+}
+
+// 주제별 모아 보기: 일기에 있는 주제만 버튼으로 보여 줘요
+let journalCache = [], journalTopic = "all";
+const topicOf = e => SPREADS[e.spread] ? e.spread : "one";
+function renderEntries() {
+  const list = journalCache;
+  const present = Object.keys(SPREADS).filter(k => list.some(e => topicOf(e) === k));
+  if (journalTopic !== "all" && !present.includes(journalTopic)) journalTopic = "all";
+  $("journalFilter").innerHTML = [["all", `📚 전체 ${list.length}`], ...present.map(k => [k, `${SPREADS[k].icon} ${SPREADS[k].name} ${list.filter(e => topicOf(e) === k).length}`])]
+    .map(([k, label]) => `<button class="chip" data-jt="${k}" aria-pressed="${k === journalTopic}">${esc(label)}</button>`).join("");
+  $("journalFilter").querySelectorAll("[data-jt]").forEach(b => b.onclick = () => { journalTopic = b.dataset.jt; renderEntries(); });
+  const box = $("journal");
+  box.innerHTML = "";
+  list.filter(e => journalTopic === "all" || topicOf(e) === journalTopic).forEach(e => {
+    const sp = SPREADS[e.spread] || SPREADS.one;
+    const el = document.createElement("article");
+    el.className = "entry";
+    const cards = (e.cards || []).map(([id, rev], i) => {
+      const c = CARDS[id]; if (!c) return "";
+      return `<div class="mini">${cardHTML(c, !!rev, true)}<div class="mini-label">${esc(sp.positions[i] || "")}<br><b>${c.ko}</b><br>${rev ? "거꾸로" : "똑바로"}</div></div>`;
+    }).join("");
+    el.innerHTML = `
+      <div class="entry-head"><span class="topic-badge">${sp.icon} ${esc(sp.topic)}</span><span class="entry-spread">${esc(prettyDate(e.at))} · ${(e.cards || []).length}장</span></div>
+      <div class="entry-q">${e.question
+        ? `<span class="q-label">질문</span><span class="q-text">${esc(e.question)}</span>`
+        : `<span class="q-label">질문</span><span class="q-none">${e.spread === "daily" ? "오늘 하루를 위한 카드를 봤어요" : "질문 없이 봤어요"}</span>`}</div>
+      <div class="entry-cards">${cards}</div>
+      ${entryAnswerHTML(e)}
+      ${e.memo ? `<p class="entry-memo">📝 ${esc(e.memo)}</p>` : ""}
+      ${e.ai ? `<details><summary>월하 선생의 해석 다시 보기</summary><p class="ai-text">${esc(e.ai)}</p></details>` : ""}
+      ${e.chat && e.chat.length ? `<details><summary>💬 이어서 물어본 대화 (${e.chat.filter(t => t.role === "user").length}번)</summary><div class="chat-log">${e.chat.map(t => `<div class="bubble ${t.role === "user" ? "me" : "wol"}">${esc(t.content)}</div>`).join("")}</div></details>` : ""}
+      <div class="entry-del"><button class="small-btn" data-act="ask">지우기</button></div>`;
+    const del = el.querySelector(".entry-del");
+    del.onclick = async ev => {
+      const act = ev.target.dataset.act;
+      if (act === "ask") del.innerHTML = `정말 지울까요? <button class="small-btn danger" data-act="yes">지우기</button><button class="small-btn" data-act="no">취소</button>`;
+      if (act === "no") del.innerHTML = `<button class="small-btn" data-act="ask">지우기</button>`;
+      if (act === "yes") {
+        try {
+          await journal.remove(e.id);
+          journalCache = journalCache.filter(x => x !== e);
+          if (!journalCache.length) { renderJournal(); return; }
+          renderStats(journalCache); renderMonthSel(journalCache); renderEntries();
+        }
+        catch { del.innerHTML = `지우지 못했어요. 다시 해 주세요 <button class="small-btn" data-act="ask">지우기</button>`; }
+      }
+    };
+    box.appendChild(el);
+  });
+}
+
+// =====================================================================
+// 10. 결과를 이미지로 저장 (인스타 4:5 크기, 1080 x 1350)
+// =====================================================================
+function artImage(card) {
+  const art = card.art.replace(/<polygon /g, '<polygon fill="rgba(232,199,122,.25)" ');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="400" height="400"><g fill="none" stroke="#e8c77a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${art}</g></svg>`;
+  return new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = rej; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+}
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function wrapText(ctx, text, maxW) {
+  const out = []; let line = "";
+  for (const ch of text) { if (ctx.measureText(line + ch).width > maxW && line) { out.push(line); line = ch.trim() ? ch : ""; } else line += ch; }
+  if (line) out.push(line);
+  return out;
+}
+
+// fmt: "feed" = 인스타 피드 4:5 (1080x1350), "story" = 인스타 스토리 9:16 (1080x1920)
+async function makeImage(r, fmt = "feed", opt = {}) {
+  try { await document.fonts.ready; } catch {}
+  const W = 1080, H = fmt === "story" ? 1920 : 1350, oy = fmt === "story" ? 340 : 0, cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  const DISPLAY = '"Gowun Batang", Batang, serif', BODY = '"Gowun Dodum", "Malgun Gothic", sans-serif';
+  // 배경
+  const g = ctx.createRadialGradient(W / 2, 0, 50, W / 2, 200, 1100);
+  g.addColorStop(0, "#2b1d55"); g.addColorStop(1, "#120d24");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 140; i++) { ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.7 + 0.1})`; ctx.beginPath(); ctx.arc(Math.random() * W, Math.random() * H, Math.random() * 1.8 + 0.4, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = "rgba(232,199,122,.5)"; ctx.lineWidth = 2; roundRect(ctx, 30, 30, W - 60, H - 60, 24); ctx.stroke();
+  // 제목 · 날짜 · 질문
+  ctx.textAlign = "center"; ctx.fillStyle = "#e8c77a";
+  ctx.font = `700 64px ${DISPLAY}`; ctx.fillText("✦ 오늘의 타로 ✦", W / 2, 130 + oy);
+  ctx.fillStyle = "#b7a9d6"; ctx.font = `30px ${BODY}`;
+  const sp = SPREADS[r.spread];
+  ctx.fillText(`${r.at.slice(0, 10).replace(/-/g, ". ")}.  ·  ${sp.name}`, W / 2, 185 + oy);
+  let y = 245 + oy;
+  if (r.question) {
+    ctx.fillStyle = "#f3ecff"; ctx.font = `italic 34px ${BODY}`;
+    wrapText(ctx, `“${r.question}”`, W - 200).slice(0, 2).forEach(l => { ctx.fillText(l, W / 2, y); y += 46; });
+  }
+  // 카드
+  const n = r.picks.length, cw = n === 1 ? 380 : n === 2 ? 320 : n === 3 ? 290 : 220, ch = cw * 5 / 3, gap = n >= 4 ? 30 : 40;
+  const totalW = n * cw + (n - 1) * gap, top = Math.max(y + 60, (n === 1 ? 300 : 340) + oy);
+  const imgs = opt.noArt ? [] : await Promise.all(r.picks.map(p => artImage(p.card).catch(() => null)));
+  r.picks.forEach((p, i) => {
+    const x = (W - totalW) / 2 + i * (cw + gap), c = p.card, s = cw / 180;
+    ctx.fillStyle = "#e8c77a"; ctx.font = `700 ${Math.round(30 * Math.min(1, s * 1.1))}px ${DISPLAY}`; ctx.textAlign = "center";
+    ctx.fillText(sp.positions[i], x + cw / 2, top - 18);
+    ctx.save();
+    if (p.reversed) { ctx.translate(x + cw / 2, top + ch / 2); ctx.rotate(Math.PI); ctx.translate(-(x + cw / 2), -(top + ch / 2)); }
+    const cg = ctx.createRadialGradient(x + cw / 2, top + ch * 0.42, 5, x + cw / 2, top + ch * 0.42, ch * 0.75);
+    cg.addColorStop(0, c.color); cg.addColorStop(1, "#140d2b");
+    roundRect(ctx, x, top, cw, ch, 16 * s); ctx.fillStyle = cg; ctx.fill();
+    ctx.strokeStyle = "#e8c77a"; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = "rgba(232,199,122,.55)"; ctx.lineWidth = 1.5; roundRect(ctx, x + 8 * s, top + 8 * s, cw - 16 * s, ch - 16 * s, 10 * s); ctx.stroke();
+    ctx.fillStyle = "#e8c77a"; ctx.font = `${Math.round(17 * s)}px Georgia, serif`; ctx.fillText(c.n, x + cw / 2, top + 36 * s);
+    const cr = 69 * s, cy = top + ch * 0.47;
+    ctx.beginPath(); ctx.arc(x + cw / 2, cy, cr, 0, 7); ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fill(); ctx.strokeStyle = "rgba(232,199,122,.6)"; ctx.stroke();
+    const as = 112 * s; if (imgs[i]) ctx.drawImage(imgs[i], x + cw / 2 - as / 2, cy - as / 2, as, as);
+    const by = top + ch - 62 * s, bg = ctx.createLinearGradient(x, 0, x + cw, 0);
+    bg.addColorStop(0, "rgba(232,199,122,0)"); bg.addColorStop(.12, "rgba(232,199,122,.95)"); bg.addColorStop(.88, "rgba(232,199,122,.95)"); bg.addColorStop(1, "rgba(232,199,122,0)");
+    ctx.fillStyle = bg; ctx.fillRect(x + 10 * s, by, cw - 20 * s, 48 * s);
+    ctx.fillStyle = "#1d1436"; ctx.font = `700 ${Math.round(18 * s)}px ${DISPLAY}`; ctx.fillText(c.ko, x + cw / 2, by + 24 * s);
+    ctx.fillStyle = "#4a3a1a"; ctx.font = `${Math.round(11 * s)}px Georgia, serif`; ctx.fillText(c.en, x + cw / 2, by + 40 * s);
+    ctx.restore();
+    // 카드 아래 키워드
+    ctx.fillStyle = p.reversed ? "#ffb3c2" : "#9fe0b4"; ctx.font = `${Math.round(24 * Math.min(1, s * 1.15))}px ${BODY}`;
+    ctx.fillText(p.reversed ? "거꾸로 (역방향)" : "똑바로 (정방향)", x + cw / 2, top + ch + 40);
+    ctx.fillStyle = "#b7a9d6"; ctx.font = `${Math.round(22 * Math.min(1, s * 1.15))}px ${BODY}`;
+    wrapText(ctx, c.key, cw).slice(0, 2).forEach((l, k) => ctx.fillText(l, x + cw / 2, top + ch + 74 + k * 30));
+  });
+  // 한 줄 메시지
+  ctx.fillStyle = "#f3ecff"; ctx.font = `30px ${BODY}`;
+  const msg = n >= 3 ? moodLine(r.picks) : (r.picks[0].reversed ? r.picks[0].card.rev : r.picks[0].card.up);
+  let my = Math.round((top + ch + 120 + H - 110) / 2) - 20;   // 카드 아래 남은 공간의 가운데
+  wrapText(ctx, msg, W - 180).slice(0, 3).forEach(l => { ctx.fillText(l, W / 2, my); my += 44; });
+  ctx.fillStyle = "#7d70a3"; ctx.font = `24px ${BODY}`; ctx.fillText("✦ 오늘의 타로 · 월하 선생이 읽어 드려요 ✦", W / 2, H - 62);
+  // 일부 브라우저는 toBlob이 안 되거나 그림 때문에 막혀요 → toDataURL로 한 번 더 시도
+  const blob = await new Promise(res => { try { cv.toBlob(res, "image/png"); } catch { res(null); } });
+  if (blob) return blob;
+  try {
+    const bin = atob(cv.toDataURL("image/png").split(",")[1]), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new Blob([u8], { type: "image/png" });
+  } catch { return null; }
+}
+
+let downloadsPromise = cap("downloads");
+$("imgBtn").onclick = () => saveImage("feed", $("imgBtn"));
+$("storyBtn").onclick = () => saveImage("story", $("storyBtn"));
+// 저장 순서: ① claude.ai 저장 기능 → ② 안 되면 이미지를 화면에 띄워서 길게 눌러/오른쪽 클릭으로 저장
+let lastImage = null;   // { blob, filename, fmt }
+const SAVE_ERR = {
+  host_unavailable: "이 앱에서는 파일 저장이 안 돼요.",
+  unavailable: "여기서는 바로 저장이 안 돼요.",
+  rate_limited: "저장 창이 이미 열려 있어요. 잠깐 뒤에 다시 눌러 주세요.",
+  too_large: "이미지가 너무 커서 저장이 안 됐어요.",
+};
+async function tryDownload(img) {
+  const dl = await downloadsPromise;
+  if (!dl) return { ok: false, code: "unavailable" };
+  try { await dl.save({ filename: img.filename, data: img.blob }); return { ok: true }; }
+  catch (e) { return { ok: false, code: e?.code || "unknown" }; }
+}
+function blobToDataURL(blob) {
+  return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+}
+async function showImageFallback(img, why) {
+  $("imgPreview").src = await blobToDataURL(img.blob);   // blob 주소보다 data 주소가 폰에서 길게 눌러 저장하기 잘 돼요
+  $("imgStatus").textContent = why || "";
+  $("imgOverlay").hidden = false;
+}
+async function saveImage(fmt, btn) {
+  btn.disabled = true;
+  $("status").textContent = "이미지를 만들고 있어요…";
+  try {
+    let blob = null;
+    try { blob = await makeImage(current, fmt); } catch {}
+    if (!blob) blob = await makeImage(current, fmt, { noArt: true });   // 카드 그림 때문에 막히는 브라우저면 그림 없이라도
+    if (!blob) throw new Error("no-image");
+    lastImage = { blob, fmt, filename: `타로-${current.at.slice(0, 10)}${fmt === "story" ? "-스토리" : ""}.png` };
+    const r = await tryDownload(lastImage);
+    if (r.ok) {
+      $("status").textContent = fmt === "story"
+        ? "📱 스토리용 이미지를 저장했어요! 인스타그램 스토리에 딱 맞는 크기(9:16)예요."
+        : "🖼️ 피드용 이미지를 저장했어요! 인스타그램 피드에 딱 맞는 크기(4:5)예요.";
+    } else if (r.code === "declined") {
+      $("status").textContent = "저장을 취소했어요.";
+    } else {
+      $("status").textContent = "";
+      await showImageFallback(lastImage, `${SAVE_ERR[r.code] || "바로 저장이 안 됐어요."} 대신 위 이미지를 직접 저장해 주세요.`);
+    }
+  } catch {
+    $("status").textContent = "이미지를 만들지 못했어요. 다시 눌러 주세요.";
+  } finally { btn.disabled = false; }
+}
+$("imgSave").onclick = async () => {
+  if (!lastImage) return;
+  const r = await tryDownload(lastImage);
+  if (r.ok) { $("imgStatus").textContent = "저장했어요!"; return; }
+  if (r.code === "declined") { $("imgStatus").textContent = "저장을 취소했어요."; return; }
+  // 마지막 방법: 브라우저 기본 다운로드
+  const a = document.createElement("a");
+  a.href = $("imgPreview").src; a.download = lastImage.filename; document.body.appendChild(a); a.click(); a.remove();
+  $("imgStatus").textContent = "다운로드를 시도했어요. 그래도 안 되면 이미지를 길게 눌러(폰) 또는 오른쪽 클릭(컴퓨터)으로 저장해 주세요.";
+};
+const closeImg = () => { $("imgOverlay").hidden = true; };
+$("imgClose").onclick = closeImg;
+$("imgOverlay").onclick = e => { if (e.target === $("imgOverlay")) closeImg(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("imgOverlay").hidden) closeImg(); });
+
+// =====================================================================
+// 13. 카드 도감
+// =====================================================================
+let dexFilter = "all";
+const DEX_FILTERS = [["all", "전체 78장"], ["major", "메이저 22장"], ...SUITS.map(s => [s.id, `${s.ko} 14장`])];
+let dexBackfilled = false;
+async function renderDex() {
+  const d = await progress.load();
+  // 이 기능 전에 일기에 저장한 카드도 '만난 카드'로 한 번 채워 넣어요
+  if (!dexBackfilled) {
+    dexBackfilled = true;
+    try { const list = journalCache.length ? journalCache : await journal.list(); await progress.addSeen(list.flatMap(e => (e.cards || []).map(([id]) => id)).filter(id => CARDS[id])); } catch {}
+  }
+  const seen = new Set(d.seen), n = seen.size;
+  const filters = [...DEX_FILTERS, ["seen", `✨ 만난 카드 ${n}`]];
+  $("dexChips").innerHTML = filters.map(([k, label]) => `<button class="chip" data-dex="${k}" aria-pressed="${k === dexFilter}">${label}</button>`).join("");
+  document.querySelectorAll("[data-dex]").forEach(b => b.onclick = () => { dexFilter = b.dataset.dex; renderDex(); });
+  const majorSeen = CARDS.filter(c => c.major && seen.has(c.id)).length;
+  $("dexProgress").innerHTML = `
+    <div class="dex-prog-top"><b>✦ 78장 중 ${n}장 만났어요</b><span>${Math.round(n / 78 * 100)}%</span></div>
+    <div class="dex-prog-bar"><i style="width:${n / 78 * 100}%"></i></div>
+    <p class="dex-prog-msg">${n === 78 ? "🌕 78장을 모두 만나셨어요. 이제 카드가 전부 당신의 친구예요. — 월하"
+      : majorSeen === 22 ? "🌗 큰 흐름을 보여 주는 메이저 카드 22장을 다 모으셨어요! — 월하"
+      : n ? "뽑아서 뒤집어 본 카드는 반짝이고, 아직 못 만난 카드는 흐리게 보여요."
+      : "카드를 뽑아서 뒤집으면 여기에 하나씩 모여요. 첫 카드를 만나러 가 볼까요?"}</p>`;
+  const list = CARDS.filter(c => dexFilter === "all" || (dexFilter === "seen" ? seen.has(c.id) : dexFilter === "major" ? c.major : c.suit === dexFilter));
+  $("dexGrid").innerHTML = list.length ? list.map(c => `<button class="dex-item ${seen.has(c.id) ? "seen" : "unseen"}" data-id="${c.id}" aria-label="${c.ko} 자세히 보기${seen.has(c.id) ? " (만난 카드)" : ""}">${cardHTML(c, false, true)}<span>${seen.has(c.id) ? "✦ " : ""}${c.ko}</span></button>`).join("")
+    : `<p class="empty" style="grid-column:1/-1">아직 만난 카드가 없어요.</p>`;
+  document.querySelectorAll(".dex-item").forEach(b => b.onclick = () => openDex(CARDS[+b.dataset.id]));
+}
+function openDex(c) {
+  $("dexCard").innerHTML = cardHTML(c, false, true);
+  $("dexName").textContent = c.ko;
+  $("dexEn").textContent = c.en;
+  $("dexKind").textContent = c.major ? "메이저 카드 · 인생의 큰 흐름을 보여 줘요" : `${c.ko.split(" ")[0]} 카드 · ${c.suitTheme}에 관한 카드예요`;
+  $("dexKey").textContent = "키워드: " + c.key;
+  $("dexUp").textContent = c.up;
+  $("dexRev").textContent = c.rev;
+  $("dexOverlay").hidden = false;
+  $("dexClose").focus();
+}
+const closeDex = () => { $("dexOverlay").hidden = true; };
+$("dexClose").onclick = closeDex;
+$("dexOverlay").onclick = e => { if (e.target === $("dexOverlay")) closeDex(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("dexOverlay").hidden) closeDex(); });
+
+// =====================================================================
+// 13-2. 만난 카드 + 오늘의 카드 연속 기록 (claude.ai: 내 계정 비공개 / 로컬: 이 브라우저)
+// =====================================================================
+const dayStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const progress = {
+  data: null, failed: false, loading: null, chain: Promise.resolve(),
+  load() {
+    if (this.data) return Promise.resolve(this.data);
+    if (this.loading) return this.loading;
+    this.loading = (async () => {
+      const b = await journal.init();
+      let d = null;
+      if (b.kind === "db") {
+        try {
+          const snap = await Promise.race([b.prog.get(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 10000))]);
+          d = snap.exists ? snap.data() : null;
+        } catch { this.failed = true; }   // 못 불러왔으면 덮어쓰지 않도록 저장도 막아요
+      } else d = store.get("tarot-progress", null);
+      this.data = { seen: [], streak: { last: "", count: 0, best: 0 }, ...(d || {}) };
+      return this.data;
+    })();
+    return this.loading;
+  },
+  save() {
+    if (this.failed) return;
+    const snapshot = JSON.parse(JSON.stringify(this.data));
+    this.chain = this.chain.then(async () => {
+      const b = await journal.init();
+      if (b.kind === "db") await b.prog.set(snapshot); else store.set("tarot-progress", snapshot);
+    }).catch(() => {});
+  },
+  async addSeen(ids) {
+    const d = await this.load();
+    const set = new Set(d.seen), before = set.size;
+    ids.forEach(id => set.add(id));
+    if (set.size === before) return 0;
+    d.seen = [...set].sort((a, b) => a - b);
+    this.save();
+    return set.size - before;
+  },
+  async touchDaily() {
+    const d = await this.load(), s = d.streak, t = today();
+    if (s.last === t) return { ...s, fresh: false };
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    s.count = s.last === dayStr(y) ? s.count + 1 : 1;
+    s.best = Math.max(s.best || 0, s.count);
+    s.last = t;
+    this.save();
+    return { ...s, fresh: true };
+  },
+};
+// 오늘이나 어제 이어 온 기록만 '연속'으로 쳐요 (그 전이면 끊긴 것)
+function liveStreak(s) {
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  return (s.last === today() || s.last === dayStr(y)) ? s.count : 0;
+}
+const STREAK_MSG = {
+  3: "사흘째 오셨네요. 카드와 조금씩 친해지고 계세요.",
+  7: "일주일 내내 오셨어요! 이제 카드가 먼저 말을 걸어올 거예요.",
+  14: "2주 연속이에요. 매일 카드를 보는 습관이 자리 잡았네요.",
+  30: "한 달을 꼬박 채우셨어요. 제 30년 습관에 한 달을 보태 주셨네요.",
+  50: "50일이에요. 이 정도면 카드가 당신 편이에요.",
+  100: "100일! 오래 함께해 주셔서 고마워요. 달이 뜰 때마다 기다릴게요.",
+};
+async function renderStreak(info) {
+  const d = await progress.load();
+  const n = info ? info.count : liveStreak(d.streak), best = d.streak.best || 0;
+  const el = $("streakBox");
+  if (!n && !best) { el.innerHTML = `<span class="streak-num">🌱</span><span>오늘부터 하루 한 장씩 모아 보세요. 매일 열면 연속 기록이 쌓여요.</span>`; return; }
+  el.innerHTML = `<span class="streak-num">🔥 ${n}일 연속</span><span>${d.streak.last === today() ? "오늘의 카드를 이미 보셨어요" : n ? "오늘도 열면 이어져요!" : "기록이 끊겼어요. 오늘 다시 시작해 볼까요?"} · 최고 기록 ${best}일</span>`;
+}
+
+// =====================================================================
+// 14. 일기 통계
+// =====================================================================
+function renderStats(list) {
+  const box = $("stats");
+  if (!list.length) { box.hidden = true; return; }
+  const counts = {}, groups = { major: 0, wands: 0, cups: 0, swords: 0, pentacles: 0 };
+  let total = 0, ups = 0;
+  list.forEach(e => (e.cards || []).forEach(([id, rev]) => {
+    const c = CARDS[id]; if (!c) return;
+    total++; if (!rev) ups++;
+    counts[id] = (counts[id] || 0) + 1;
+    groups[c.major ? "major" : c.suit]++;
+  }));
+  if (!total) { box.hidden = true; return; }
+  const top = Object.entries(counts).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const topicCount = {};
+  list.forEach(e => { const k = SPREADS[e.spread] ? e.spread : "one"; topicCount[k] = (topicCount[k] || 0) + 1; });
+  const topics = Object.entries(topicCount).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const GROUP = [["major", "메이저", "#c9a14f"], ...SUITS.map(s => [s.id, s.ko, s.color])];
+  const main = GROUP.filter(([k]) => groups[k]).sort((a, b) => groups[b[0]] - groups[a[0]])[0];
+  const COMMENT = {
+    major: "요즘 메이저 카드를 자주 만나시네요. 인생의 큰 흐름이 움직이는 시기예요.",
+    wands: "요즘 완드 카드를 자주 만나시네요. 열정과 일에 마음을 많이 쓰고 계셨나 봐요.",
+    cups: "요즘 컵 카드를 자주 만나시네요. 마음과 관계에 신경 쓸 일이 많으셨나 봐요.",
+    swords: "요즘 소드 카드를 자주 만나시네요. 생각과 걱정이 많으셨던 것 같아요. 조금 쉬어 가세요.",
+    pentacles: "요즘 펜타클 카드를 자주 만나시네요. 돈과 현실적인 계획에 집중하고 계시군요.",
+  };
+  box.innerHTML = `
+    <div class="stat-row">
+      <div class="stat"><b>${list.length}번</b><span>타로를 봤어요 (카드 ${total}장)</span></div>
+      <div class="stat"><b>${Math.round((ups / total) * 100)}%</b><span>카드가 똑바로 나온 비율</span></div>
+      <div class="stat top"><b>${topics.map(([k, n]) => `${SPREADS[k].icon} ${SPREADS[k].name} ${n}번`).join(" · ")}</b><span>자주 본 주제</span></div>
+      <div class="stat top"><b>${top.length ? top.map(([id, n]) => `${CARDS[id].ko} ×${n}`).join(" · ") : "아직 없어요"}</b><span>두 번 이상 만난 카드</span></div>
+    </div>
+    <div class="suit-bar" aria-hidden="true">${GROUP.map(([k, , col]) => groups[k] ? `<i style="width:${(groups[k] / total) * 100}%;background:${col}"></i>` : "").join("")}</div>
+    <div class="suit-legend">${GROUP.map(([k, label, col]) => `<span><i style="background:${col}"></i>${label} ${groups[k]}장</span>`).join("")}</div>
+    ${list.length >= 3 && main ? `<p class="stats-comment">🌙 ${COMMENT[main[0]]} — 월하</p>` : ""}`;
+  box.hidden = false;
+}
+
+// =====================================================================
+// 15. 한 달 돌아보기: 달을 고르면 그달 기록을 정리해 보여 줘요
+// =====================================================================
+const monthKey = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const monthLabel = k => { const [y, m] = k.split("-"); return `${y}년 ${Number(m)}월`; };
+function renderMonthSel(list) {
+  const sel = $("monthSel"), prev = sel.value;
+  const months = [...new Set(list.map(e => monthKey(e.at)))].sort().reverse();
+  sel.innerHTML = months.map(k => `<option value="${k}">${monthLabel(k)} (${list.filter(e => monthKey(e.at) === k).length}번)</option>`).join("");
+  if (months.includes(prev)) sel.value = prev;
+  renderMonthBasic();
+}
+function monthEntries() { return journalCache.filter(e => monthKey(e.at) === $("monthSel").value).sort((a, b) => a.at < b.at ? -1 : 1); }
+function renderMonthBasic() {
+  const list = monthEntries(), out = $("monthOut");
+  if (!list.length) { out.innerHTML = ""; return; }
+  const topic = {}, cardN = {}; let total = 0, ups = 0;
+  list.forEach(e => {
+    topic[topicOf(e)] = (topic[topicOf(e)] || 0) + 1;
+    (e.cards || []).forEach(([id, rev]) => { if (!CARDS[id]) return; total++; if (!rev) ups++; cardN[id] = (cardN[id] || 0) + 1; });
+  });
+  const topTopic = Object.entries(topic).sort((a, b) => b[1] - a[1])[0];
+  const again = Object.entries(cardN).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const upPct = total ? Math.round(ups / total * 100) : 0;
+  out.innerHTML = `<ul>
+    <li>이달에 타로를 <b>${list.length}번</b> 보셨어요.</li>
+    <li>가장 많이 본 주제는 <b>${SPREADS[topTopic[0]].icon} ${esc(SPREADS[topTopic[0]].topic)}</b>(${topTopic[1]}번)이에요.</li>
+    <li>카드가 똑바로 나온 비율은 <b>${upPct}%</b>예요. ${upPct >= 70 ? "대체로 흐름이 순조로운 달이었어요." : upPct >= 40 ? "좋은 흐름과 막힌 곳이 섞인 달이었어요." : "마음에 걸리는 일이 많았던 달이었어요. 고생 많으셨어요."}</li>
+    ${again.length ? `<li>이달에 여러 번 만난 카드: <b>${again.map(([id, n]) => `${CARDS[id].ko} ×${n}`).join(" · ")}</b></li>` : ""}
+  </ul>`;
+}
+$("monthSel").onchange = renderMonthBasic;
+</script>
